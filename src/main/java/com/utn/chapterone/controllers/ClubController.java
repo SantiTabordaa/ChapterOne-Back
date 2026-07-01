@@ -1,5 +1,6 @@
 package com.utn.chapterone.controllers;
 
+import com.utn.chapterone.dto.club.ClubDetalleDTO;
 import com.utn.chapterone.dto.club.ClubListadoDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.services.ClubService;
@@ -28,10 +29,10 @@ public class ClubController {
         return clubService.obtenerTodosListado();
     }
 
-    // Traigo un club por ID
+    // Traigo detalle de un club por ID
     @GetMapping("/{id}")
-    public Club obtenerPorId(@PathVariable Integer id) {
-        return clubService.obtenerPorId(id);
+    public ClubDetalleDTO obtenerDetalle(@PathVariable Integer id) {
+        return clubService.obtenerDetalle(id);
     }
 
     // Creo un nuevo club
