@@ -1,4 +1,5 @@
 package com.utn.chapterone.entities;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import jakarta.persistence.*;
 import java.util.List;
 
@@ -87,6 +88,7 @@ public class Club {
 	 
 
 
+	@JsonCreator
 	public Club() {
 		super();
 	}

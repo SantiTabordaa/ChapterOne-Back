@@ -1,5 +1,6 @@
 package com.utn.chapterone.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 @Entity
@@ -9,7 +10,8 @@ public class HistorialClub {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer idHistorial;			///Preguntar si es necesario un id para esta tabla o si se puede usar la combinacion de club-libro como clave primaria compuesta
-    
+
+    @JsonIgnoreProperties({"posteos", "historialesClub", "solicitudes"})
     @ManyToOne
     @JoinColumn(name = "id_club")
     private Club club;
