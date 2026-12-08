@@ -24,7 +24,10 @@ public class Solicitud {
 	
 	public Integer getIdSolicitud() {
 		return idSolicitud;
-	}	
+	}
+	public void setIdSolicitud(Integer idSolicitud) {
+		this.idSolicitud = idSolicitud;
+	}
 	public Usuario getUsuario() {
 		return usuario;
 	}

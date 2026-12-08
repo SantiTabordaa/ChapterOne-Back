@@ -57,6 +57,9 @@ public class Club {
 	public void setAdmin(Usuario admin) {
 		this.admin = admin;
 	}
+	public Boolean getPrivado() {
+		return privado;
+	}
 	public Boolean isPrivado() {
 		return privado;
 	}
