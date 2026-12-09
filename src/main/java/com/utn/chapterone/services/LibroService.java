@@ -5,15 +5,22 @@ import com.utn.chapterone.dto.Libro.LibroInputDTO;
 import com.utn.chapterone.dto.Libro.LibroOutputDTO;
 import com.utn.chapterone.entities.*;
 import com.utn.chapterone.repositories.*;
-
+import com.utn.chapterone.security.AuthorizationService;
 
 import jakarta.transaction.Transactional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import com.utn.chapterone.exceptions.ResourceNotFoundException;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -34,6 +41,9 @@ public class LibroService {
     @Autowired
     private SagaRepository sagaRepository;
 
+    @Autowired
+    private AuthorizationService authz;
+
     public List<LibroOutputDTO> getAll() {
         return libroRepository.findAll().stream()
                 .map(this::toOutputDTO)
@@ -42,8 +52,106 @@ public class LibroService {
 
     public LibroOutputDTO getById(Integer id) {
         Libro libro = libroRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Libro no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
         return toOutputDTO(libro);
+    }
+
+    @Transactional
+    public List<LibroOutputDTO> obtenerRecomendados(int limite) {
+        Integer uid = authz.currentUserId();
+        if (uid == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no autenticado");
+        }
+        return obtenerRecomendadosParaUsuario(uid, limite);
+    }
+
+    @Transactional
+    public List<LibroOutputDTO> obtenerRecomendadosParaUsuario(Integer idUsuario, int limite) {
+        return obtenerRecomendadosParaUsuario(idUsuario, libroRepository.findAll(), limite);
+    }
+
+    @Transactional
+    public List<LibroOutputDTO> obtenerRecomendadosParaUsuario(
+            Integer idUsuario,
+            List<Libro> librosCandidatos,
+            int limite
+    ) {
+        if (idUsuario == null || limite <= 0 || librosCandidatos == null || librosCandidatos.isEmpty()) {
+            return List.of();
+        }
+
+        List<Lectura> lecturasUsuario = lecturaRepository.findByUsuario_IdUsuarioOrderByIdLecturaDesc(idUsuario);
+        if (lecturasUsuario == null || lecturasUsuario.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Integer> librosYaEnLista = lecturasUsuario.stream()
+                .map(Lectura::getLibro)
+                .filter(Objects::nonNull)
+                .map(Libro::getIdLibro)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<String, Long> frecuenciaGeneros = lecturasUsuario.stream()
+                .map(Lectura::getLibro)
+                .filter(Objects::nonNull)
+                .filter(libro -> libro.getGeneros() != null)
+                .flatMap(libro -> libro.getGeneros().stream())
+                .map(this::claveGenero)
+                .filter(Objects::nonNull)
+                .collect(Collectors.groupingBy(clave -> clave, Collectors.counting()));
+
+        if (frecuenciaGeneros.isEmpty()) {
+            return List.of();
+        }
+
+        record LibroConAfinidad(LibroOutputDTO dto, long afinidad) {}
+
+        return librosCandidatos.stream()
+                .filter(Objects::nonNull)
+                .filter(libro -> libro.getIdLibro() == null || !librosYaEnLista.contains(libro.getIdLibro()))
+                .map(libro -> {
+                    long afinidad = calcularAfinidad(libro, frecuenciaGeneros);
+                    if (afinidad <= 0) {
+                        return null;
+                    }
+                    return new LibroConAfinidad(toOutputDTO(libro), afinidad);
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator
+                        .comparingLong(LibroConAfinidad::afinidad).reversed()
+                        .thenComparing(
+                                item -> item.dto().getValoracion() != null ? item.dto().getValoracion() : 0.0,
+                                Comparator.reverseOrder()
+                        ))
+                .limit(limite)
+                .map(LibroConAfinidad::dto)
+                .collect(Collectors.toList());
+    }
+
+    private long calcularAfinidad(Libro libro, Map<String, Long> frecuenciaGeneros) {
+        if (libro.getGeneros() == null || libro.getGeneros().isEmpty()) {
+            return 0L;
+        }
+        return libro.getGeneros().stream()
+                .map(this::claveGenero)
+                .filter(Objects::nonNull)
+                .distinct()
+                .mapToLong(clave -> frecuenciaGeneros.getOrDefault(clave, 0L))
+                .sum();
+    }
+
+    private String claveGenero(Genero genero) {
+        if (genero == null) {
+            return null;
+        }
+        if (genero.getIdGenero() != null) {
+            return "ID:" + genero.getIdGenero();
+        }
+        if (genero.getNombreGen() != null && !genero.getNombreGen().isBlank()) {
+            return "NOMBRE:" + genero.getNombreGen().trim().toLowerCase();
+        }
+        return null;
     }
 
     @Transactional
@@ -58,7 +166,7 @@ public class LibroService {
         List<Autor> autores = new ArrayList<>();
         for (Integer autorId : libroInputDTO.getAutoresIds()) {
             Autor autor = autorRepository.findById(autorId)
-                    .orElseThrow(() -> new RuntimeException("Autor no encontrado con ID: " + autorId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado con ID: " + autorId));
             autores.add(autor);
         }
         libro.setAutores(autores);
@@ -67,7 +175,7 @@ public class LibroService {
         List<Genero> generos = new ArrayList<>();
         for (Integer generoId : libroInputDTO.getGenerosIds()) {
             Genero genero = generoRepository.findById(generoId)
-                    .orElseThrow(() -> new RuntimeException("Género no encontrado con ID: " + generoId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Género no encontrado con ID: " + generoId));
             generos.add(genero);
         }
         libro.setGeneros(generos);
@@ -75,7 +183,7 @@ public class LibroService {
         // Manejo de Saga
         if (libroInputDTO.getSaga() != null && !libroInputDTO.getSaga().isEmpty()) {
             Saga saga = sagaRepository.findByNombre(libroInputDTO.getSaga())
-                    .orElseThrow(() -> new RuntimeException("Saga no encontrada: " + libroInputDTO.getSaga()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada: " + libroInputDTO.getSaga()));
             libro.setSaga(saga);
         }
 
@@ -86,7 +194,7 @@ public class LibroService {
     @Transactional
     public LibroOutputDTO update(Integer id, LibroInputDTO libroInputDTO) {
         Libro libro = libroRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Libro no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
 
         libro.setTitulo(libroInputDTO.getTitulo());
         libro.setSinopsis(libroInputDTO.getSinopsis());
@@ -99,7 +207,7 @@ public class LibroService {
         List<Autor> autores = new ArrayList<>();
         for (Integer autorId : libroInputDTO.getAutoresIds()) {
             Autor autor = autorRepository.findById(autorId)
-                    .orElseThrow(() -> new RuntimeException("Autor no encontrado con ID: " + autorId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado con ID: " + autorId));
             autores.add(autor);
         }
         libro.setAutores(autores);
@@ -108,7 +216,7 @@ public class LibroService {
         List<Genero> generos = new ArrayList<>();
         for (Integer generoId : libroInputDTO.getGenerosIds()) {
             Genero genero = generoRepository.findById(generoId)
-                    .orElseThrow(() -> new RuntimeException("Género no encontrado con ID: " + generoId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Género no encontrado con ID: " + generoId));
             generos.add(genero);
         }
         libro.setGeneros(generos);
@@ -116,7 +224,7 @@ public class LibroService {
         // Actualización de Saga
         if (libroInputDTO.getSaga() != null && !libroInputDTO.getSaga().isEmpty()) {
             Saga saga = sagaRepository.findByNombre(libroInputDTO.getSaga())
-                    .orElseThrow(() -> new RuntimeException("Saga no encontrada: " + libroInputDTO.getSaga()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada: " + libroInputDTO.getSaga()));
             libro.setSaga(saga);
         } else {
             libro.setSaga(null);
@@ -128,11 +236,11 @@ public class LibroService {
 
     public void delete(Integer id) {
         libroRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Libro no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
         libroRepository.deleteById(id);
     }
 
-    private LibroOutputDTO toOutputDTO(Libro libro) {
+    public LibroOutputDTO toOutputDTO(Libro libro) {
         LibroOutputDTO dto = new LibroOutputDTO();
         dto.setIdLibro(libro.getIdLibro());
         dto.setTitulo(libro.getTitulo());
@@ -147,7 +255,7 @@ public class LibroService {
             dto.setSaga(libro.getSaga().getNombre());
         }
 
-        dto.setAutores(libro.getAutores().stream().map(autor -> {
+        dto.setAutores(libro.getAutores() == null ? List.of() : libro.getAutores().stream().map(autor -> {
             AutorDTO autorDTO = new AutorDTO();
             autorDTO.setIdAutor(autor.getIdAutor());
             autorDTO.setNombre(autor.getNombre());
@@ -155,7 +263,7 @@ public class LibroService {
             return autorDTO;
         }).collect(Collectors.toList()));
 
-        dto.setGeneros(libro.getGeneros().stream()
+        dto.setGeneros(libro.getGeneros() == null ? List.of() : libro.getGeneros().stream()
                 .map(Genero::getNombreGen)
                 .collect(Collectors.toList()));
 
