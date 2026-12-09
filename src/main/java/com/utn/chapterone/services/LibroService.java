@@ -12,6 +12,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
 
@@ -43,6 +44,9 @@ public class LibroService {
 
     @Autowired
     private AuthorizationService authz;
+
+    @Autowired
+    private ImageStorageService imageStorageService;
 
     public List<LibroOutputDTO> getAll() {
         return libroRepository.findAll().stream()
@@ -183,7 +187,9 @@ public class LibroService {
         libro.setSinopsis(libroInputDTO.getSinopsis());
         libro.setNroTomo(libroInputDTO.getNroTomo());
         libro.setCantPag(libroInputDTO.getCantPag());
-        libro.setUrlPortada(libroInputDTO.getUrlPortada());
+        if (libroInputDTO.getUrlPortada() != null && !libroInputDTO.getUrlPortada().isBlank()) {
+            libro.setUrlPortada(libroInputDTO.getUrlPortada());
+        }
         // Manejo de Autores
         List<Autor> autores = new ArrayList<>();
         for (Integer autorId : libroInputDTO.getAutoresIds()) {
@@ -222,7 +228,9 @@ public class LibroService {
         libro.setSinopsis(libroInputDTO.getSinopsis());
         libro.setNroTomo(libroInputDTO.getNroTomo());
         libro.setCantPag(libroInputDTO.getCantPag());
-        libro.setUrlPortada(libroInputDTO.getUrlPortada());
+        if (libroInputDTO.getUrlPortada() != null && !libroInputDTO.getUrlPortada().isBlank()) {
+            libro.setUrlPortada(libroInputDTO.getUrlPortada());
+        }
         
 
         // Actualización de Autores
@@ -256,10 +264,28 @@ public class LibroService {
         return toOutputDTO(libroActualizado);
     }
 
-    public void delete(Integer id) {
-        libroRepository.findById(id)
+    @Transactional
+    public LibroOutputDTO actualizarPortada(Integer id, MultipartFile file) {
+        Libro libro = libroRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
+
+        String previousUrl = libro.getUrlPortada();
+        String newUrl = imageStorageService.saveImage(ImageStorageService.ENTITY_LIBROS, id, file);
+        libro.setUrlPortada(newUrl);
+        Libro libroActualizado = libroRepository.save(libro);
+
+        imageStorageService.deleteIfExternal(previousUrl);
+        return toOutputDTO(libroActualizado);
+    }
+
+    public void delete(Integer id) {
+        Libro libro = libroRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
+        String previousUrl = libro.getUrlPortada();
         libroRepository.deleteById(id);
+        if (imageStorageService != null) {
+            imageStorageService.deleteIfExternal(previousUrl);
+        }
     }
 
     public LibroOutputDTO toOutputDTO(Libro libro) {

@@ -5,6 +5,7 @@ import com.utn.chapterone.entities.Genero;
 import com.utn.chapterone.entities.Lectura;
 import com.utn.chapterone.entities.Libro;
 import com.utn.chapterone.entities.Usuario;
+import com.utn.chapterone.exceptions.ResourceNotFoundException;
 import com.utn.chapterone.repositories.AutorRepository;
 import com.utn.chapterone.repositories.GeneroRepository;
 import com.utn.chapterone.repositories.LecturaRepository;
@@ -17,9 +18,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -33,6 +36,7 @@ class LibroServiceTest {
     @Mock private GeneroRepository generoRepository;
     @Mock private SagaRepository sagaRepository;
     @Mock private AuthorizationService authz;
+    @Mock private ImageStorageService imageStorageService;
 
     @InjectMocks
     private LibroService libroService;
@@ -158,6 +162,45 @@ class LibroServiceTest {
         assertEquals(1, res.size());
         assertEquals(3, res.get(0).getIdLibro());
         verify(libroRepository).buscarConFiltros(null, "Ciencia Ficción", null);
+    }
+
+    @Test
+    void testActualizarPortadaReemplazaUrlYEliminaAnteriorExterna() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        libro.setUrlPortada("/uploads/libros/libro-4-old.jpg");
+        MockMultipartFile file = new MockMultipartFile("file", "dune.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+        when(imageStorageService.saveImage(ImageStorageService.ENTITY_LIBROS, 4, file))
+                .thenReturn("/uploads/libros/libro-4-new.jpg");
+        when(libroRepository.save(libro)).thenReturn(libro);
+        when(lecturaRepository.obtenerValoracionPromedio(4)).thenReturn(4.8);
+
+        LibroOutputDTO dto = libroService.actualizarPortada(4, file);
+
+        assertEquals("/uploads/libros/libro-4-new.jpg", dto.getUrlPortada());
+        verify(imageStorageService).deleteIfExternal("/uploads/libros/libro-4-old.jpg");
+    }
+
+    @Test
+    void testActualizarPortadaLibroInexistenteLanzaNotFoundSinGuardarArchivo() {
+        MockMultipartFile file = new MockMultipartFile("file", "dune.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        when(libroRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> libroService.actualizarPortada(99, file));
+        verify(imageStorageService, never()).saveImage(any(), any(), any());
+    }
+
+    @Test
+    void testDeleteEliminaImagenExternaAsociada() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        libro.setUrlPortada("/uploads/libros/libro-4-uploaded.jpg");
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+
+        libroService.delete(4);
+
+        verify(libroRepository).deleteById(4);
+        verify(imageStorageService).deleteIfExternal("/uploads/libros/libro-4-uploaded.jpg");
     }
 
     private Genero crearGenero(int id, String nombre) {
