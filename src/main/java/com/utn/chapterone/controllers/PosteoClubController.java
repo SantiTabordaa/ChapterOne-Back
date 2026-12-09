@@ -1,7 +1,11 @@
 package com.utn.chapterone.controllers;
 
+import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubDTO;
+import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubInputDTO;
 import com.utn.chapterone.entities.PosteoClub;
 import com.utn.chapterone.services.PosteoClubService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,8 +22,14 @@ public class PosteoClubController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<PosteoClub> obtenerTodos() {
         return posteoClubService.obtenerTodos();
+    }
+
+    @GetMapping("/club/{idClub}")
+    public List<PosteoClubDTO> obtenerPorClub(@PathVariable Integer idClub) {
+        return posteoClubService.obtenerPorClub(idClub);
     }
 
     @GetMapping("/{id}")
@@ -28,14 +38,14 @@ public class PosteoClubController {
     }
 
     @PostMapping
-    public PosteoClub crear(@RequestBody PosteoClub posteoClub) {
-        return posteoClubService.crear(posteoClub);
+    public ResponseEntity<PosteoClubDTO> crear(@RequestBody PosteoClubInputDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(posteoClubService.crear(dto));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@authz.canEditPosteo(#id)")
-    public PosteoClub actualizar(@PathVariable Integer id, @RequestBody PosteoClub posteoClub) {
-        return posteoClubService.actualizar(id, posteoClub);
+    public PosteoClubDTO actualizar(@PathVariable Integer id, @RequestBody PosteoClubInputDTO dto) {
+        return posteoClubService.actualizar(id, dto);
     }
 
     @DeleteMapping("/{id}")

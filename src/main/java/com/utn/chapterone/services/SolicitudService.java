@@ -104,7 +104,7 @@ public class SolicitudService {
         Solicitud solicitud = solicitudRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
         Integer idClub = solicitud.getClub() != null ? solicitud.getClub().getIdClub() : null;
-        if (idClub == null || !authz.isClubAdmin(idClub)) {
+        if (idClub == null || !authz.isExactClubAdmin(idClub)) {
             throw new AccessDeniedException("No tienes permisos suficientes para realizar esta acción.");
         }
         return solicitud;

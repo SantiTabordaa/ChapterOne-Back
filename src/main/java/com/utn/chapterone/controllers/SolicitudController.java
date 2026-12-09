@@ -36,7 +36,7 @@ public class SolicitudController {
     }
 
     @GetMapping("/club/{idClub}/pendientes")
-    @PreAuthorize("@authz.isClubAdmin(#idClub)")
+    @PreAuthorize("@authz.isExactClubAdmin(#idClub)")
     public List<SolicitudPendienteDTO> obtenerPendientesPorClub(@PathVariable Integer idClub) {
         return solicitudService.obtenerPendientesPorClub(idClub);
     }
