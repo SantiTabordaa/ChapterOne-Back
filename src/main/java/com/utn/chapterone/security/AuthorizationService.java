@@ -118,9 +118,31 @@ public class AuthorizationService {
                 .orElse(false);
     }
 
+    public boolean isClubMember(Integer clubId) {
+        if (clubId == null) return false;
+        Integer uid = currentUserId();
+        if (uid == null) return false;
+
+        return clubRepository.findById(clubId)
+                .map(club -> {
+                    boolean esAdminClub = club.getAdmin() != null
+                            && Objects.equals(club.getAdmin().getIdUsuario(), uid);
+                    return esAdminClub || solicitudRepository.esUsuarioMiembroAceptado(clubId, uid);
+                })
+                .orElse(false);
+    }
+
+    public boolean canViewClubContent(Integer clubId) {
+        if (clubId == null) return false;
+        return clubRepository.findById(clubId)
+                .map(club -> !Boolean.TRUE.equals(club.isPrivado())
+                        || isAdmin()
+                        || isClubMember(clubId))
+                .orElse(false);
+    }
+
     public boolean canEditPosteo(Integer posteoId) {
         if (posteoId == null) return false;
-        if (isAdmin()) return true;
         Integer uid = currentUserId();
         if (uid == null) return false;
 

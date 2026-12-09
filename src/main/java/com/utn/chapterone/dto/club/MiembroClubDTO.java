@@ -1,32 +1,28 @@
-package com.utn.chapterone.dto.usuario;
+package com.utn.chapterone.dto.club;
 
 import com.utn.chapterone.entities.Usuario;
 
-public class UsuarioDTO {
+public class MiembroClubDTO {
+
     private Integer idUsuario;
     private String nombre;
     private String apellido;
-    private String email;
     private String username;
+    private String urlFotoPerfil;
+    private Boolean esAdminClub;
 
-    public UsuarioDTO() {
+    public MiembroClubDTO() {
     }
 
-    public UsuarioDTO(Integer idUsuario, String nombre, String apellido, String username) {
-        this.idUsuario = idUsuario;
-        this.nombre = nombre;
-        this.apellido = apellido;
-        this.username = username;
-    }
-
-    public UsuarioDTO(Usuario usuario) {
+    public MiembroClubDTO(Usuario usuario, boolean esAdminClub) {
         if (usuario != null) {
             this.idUsuario = usuario.getIdUsuario();
             this.nombre = usuario.getNombre();
             this.apellido = usuario.getApellido();
-            this.email = usuario.getEmail();
             this.username = usuario.getUsername();
+            this.urlFotoPerfil = usuario.getUrlFotoPerfil();
         }
+        this.esAdminClub = esAdminClub;
     }
 
     public Integer getIdUsuario() {
@@ -53,19 +49,27 @@ public class UsuarioDTO {
         this.apellido = apellido;
     }
 
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
     public String getUsername() {
         return username;
     }
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getUrlFotoPerfil() {
+        return urlFotoPerfil;
+    }
+
+    public void setUrlFotoPerfil(String urlFotoPerfil) {
+        this.urlFotoPerfil = urlFotoPerfil;
+    }
+
+    public Boolean getEsAdminClub() {
+        return esAdminClub;
+    }
+
+    public void setEsAdminClub(Boolean esAdminClub) {
+        this.esAdminClub = esAdminClub;
     }
 }

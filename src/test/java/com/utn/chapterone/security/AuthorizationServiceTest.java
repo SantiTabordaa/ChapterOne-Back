@@ -146,9 +146,61 @@ class AuthorizationServiceTest {
         assertFalse(authz.canEditPosteo(50));
         assertTrue(authz.canDeletePosteo(50));
 
+        // Como admin global (pero no autor): no puede editar el texto pero SI puede borrarlo
+        authenticateUser(1, "adminGlobal", Roles.ADMIN);
+        assertFalse(authz.canEditPosteo(50));
+        assertTrue(authz.canDeletePosteo(50));
+
         // Como tercero ajeno: no puede ni editar ni borrar
         authenticateUser(99, "tercero", Roles.USER);
         assertFalse(authz.canEditPosteo(50));
         assertFalse(authz.canDeletePosteo(50));
+    }
+
+    @Test
+    void testIsClubMemberYCanViewClubContent() {
+        Usuario adminClub = new Usuario();
+        adminClub.setIdUsuario(7);
+
+        Club clubPrivado = new Club();
+        clubPrivado.setIdClub(10);
+        clubPrivado.setAdmin(adminClub);
+        clubPrivado.setPrivado(true);
+
+        Club clubPublico = new Club();
+        clubPublico.setIdClub(11);
+        clubPublico.setAdmin(adminClub);
+        clubPublico.setPrivado(false);
+
+        when(clubRepository.findById(10)).thenReturn(Optional.of(clubPrivado));
+        when(clubRepository.findById(11)).thenReturn(Optional.of(clubPublico));
+        when(solicitudRepository.esUsuarioMiembroAceptado(10, 20)).thenReturn(true);
+        when(solicitudRepository.esUsuarioMiembroAceptado(10, 30)).thenReturn(false);
+        when(solicitudRepository.esUsuarioMiembroAceptado(10, 1)).thenReturn(false);
+
+        // Invitado: ve público, NO privado
+        assertFalse(authz.isClubMember(10));
+        assertFalse(authz.canViewClubContent(10));
+        assertTrue(authz.canViewClubContent(11));
+
+        // Admin del club: es miembro y ve privado
+        authenticateUser(7, "adminClub", Roles.USER);
+        assertTrue(authz.isClubMember(10));
+        assertTrue(authz.canViewClubContent(10));
+
+        // Miembro aceptado: es miembro y ve privado
+        authenticateUser(20, "miembro", Roles.USER);
+        assertTrue(authz.isClubMember(10));
+        assertTrue(authz.canViewClubContent(10));
+
+        // Lector no miembro: no es miembro ni ve privado
+        authenticateUser(30, "externo", Roles.USER);
+        assertFalse(authz.isClubMember(10));
+        assertFalse(authz.canViewClubContent(10));
+
+        // Admin global no miembro: NO figura como miembro, pero SÍ puede ver contenido privado
+        authenticateUser(1, "adminGlobal", Roles.ADMIN);
+        assertFalse(authz.isClubMember(10));
+        assertTrue(authz.canViewClubContent(10));
     }
 }

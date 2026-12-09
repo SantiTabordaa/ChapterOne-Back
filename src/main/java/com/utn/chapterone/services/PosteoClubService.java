@@ -1,30 +1,44 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubDTO;
+import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubInputDTO;
+import com.utn.chapterone.dto.usuario.UsuarioResumenDTO;
+import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.entities.PosteoClub;
+import com.utn.chapterone.entities.Usuario;
+import com.utn.chapterone.exceptions.ResourceNotFoundException;
+import com.utn.chapterone.repositories.ClubRepository;
 import com.utn.chapterone.repositories.PosteoClubRepository;
 import com.utn.chapterone.repositories.UsuarioRepository;
 import com.utn.chapterone.security.AuthorizationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class PosteoClubService {
 
+    public static final int MAX_CONTENIDO_LENGTH = 500;
+
     private final PosteoClubRepository posteoClubRepository;
     private final UsuarioRepository usuarioRepository;
+    private final ClubRepository clubRepository;
     private final AuthorizationService authz;
 
     public PosteoClubService(
             PosteoClubRepository posteoClubRepository,
             UsuarioRepository usuarioRepository,
+            ClubRepository clubRepository,
             AuthorizationService authz
     ) {
         this.posteoClubRepository = posteoClubRepository;
         this.usuarioRepository = usuarioRepository;
+        this.clubRepository = clubRepository;
         this.authz = authz;
     }
 
@@ -34,38 +48,99 @@ public class PosteoClubService {
 
     public PosteoClub obtenerPorId(Integer id) {
         return posteoClubRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Posteo no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Posteo no encontrado"));
     }
 
-    public PosteoClub crear(PosteoClub posteoClub) {
+    @Transactional(readOnly = true)
+    public List<PosteoClubDTO> obtenerPorClub(Integer idClub) {
+        clubRepository.findById(idClub)
+                .orElseThrow(() -> new ResourceNotFoundException("Club no encontrado"));
+
+        if (!authz.isAdmin() && !authz.isClubMember(idClub)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo los miembros pueden ver los posteos de este club."
+            );
+        }
+
+        return posteoClubRepository.findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(idClub).stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public PosteoClubDTO crear(PosteoClubInputDTO dto) {
         Integer uid = authz.currentUserId();
-        if (uid != null) {
-            usuarioRepository.findById(uid).ifPresent(posteoClub::setUsuario);
+        if (uid == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debes iniciar sesión para publicar un posteo.");
         }
-        if (posteoClub.getFechaHoraCreacion() == null) {
-            posteoClub.setFechaHoraCreacion(LocalDateTime.now());
+        if (dto == null || dto.getIdClub() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe especificar el club (idClub).");
         }
-        return posteoClubRepository.save(posteoClub);
+
+        String contenido = validarContenido(dto.getContenido());
+
+        Club club = clubRepository.findById(dto.getIdClub())
+                .orElseThrow(() -> new ResourceNotFoundException("Club no encontrado"));
+
+        if (!authz.isClubMember(club.getIdClub())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo los miembros y el administrador del club pueden publicar posteos."
+            );
+        }
+
+        Usuario usuario = usuarioRepository.findById(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+        PosteoClub posteo = new PosteoClub();
+        posteo.setClub(club);
+        posteo.setUsuario(usuario);
+        posteo.setContenido(contenido);
+        posteo.setFechaHoraCreacion(LocalDateTime.now());
+
+        PosteoClub guardado = posteoClubRepository.save(posteo);
+        return toDto(guardado);
     }
 
-    public PosteoClub actualizar(Integer id, PosteoClub posteoActualizado) {
-        PosteoClub posteo = obtenerPorId(id);
-
-        posteo.setContenido(posteoActualizado.getContenido());
-        if (authz.isAdmin()) {
-            if (posteoActualizado.getUsuario() != null) {
-                posteo.setUsuario(posteoActualizado.getUsuario());
-            }
-            if (posteoActualizado.getClub() != null) {
-                posteo.setClub(posteoActualizado.getClub());
-            }
+    @Transactional
+    public PosteoClubDTO actualizar(Integer id, PosteoClubInputDTO dto) {
+        if (dto == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los datos del posteo son obligatorios.");
         }
+        String contenido = validarContenido(dto.getContenido());
+        PosteoClub posteo = obtenerPorId(id);
+        posteo.setContenido(contenido);
 
-        return posteoClubRepository.save(posteo);
+        PosteoClub guardado = posteoClubRepository.save(posteo);
+        return toDto(guardado);
+    }
+
+    private String validarContenido(String raw) {
+        String contenido = raw != null ? raw.trim() : "";
+        if (contenido.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El contenido del posteo no puede estar vacío.");
+        }
+        if (contenido.length() > MAX_CONTENIDO_LENGTH) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El posteo no puede superar los " + MAX_CONTENIDO_LENGTH + " caracteres."
+            );
+        }
+        return contenido;
     }
 
     public void eliminar(Integer id) {
         PosteoClub posteo = obtenerPorId(id);
         posteoClubRepository.delete(posteo);
+    }
+
+    public PosteoClubDTO toDto(PosteoClub posteo) {
+        return new PosteoClubDTO(
+                posteo.getIdPosteo(),
+                posteo.getContenido(),
+                posteo.getFechaHoraCreacion(),
+                posteo.getUsuario() != null ? new UsuarioResumenDTO(posteo.getUsuario()) : null
+        );
     }
 }
