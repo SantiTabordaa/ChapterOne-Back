@@ -1,5 +1,6 @@
 package com.utn.chapterone.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.util.List;
 
@@ -13,10 +14,12 @@ public class Genero {
 
 	@Column(nullable= false, unique = true)
 	private String nombreGen;
+
+	@JsonIgnore
 	@OneToMany(mappedBy = "genero")
-	
 	private List<Club> clubes;
-	
+
+	@JsonIgnore
 	@ManyToMany(mappedBy = "generos", fetch = FetchType.LAZY)
 	private List<Libro> libros;
 

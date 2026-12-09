@@ -1,7 +1,9 @@
 package com.utn.chapterone.entities;
 import java.util.List;
 
-import jakarta.persistence.*; 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name="libros")
@@ -13,6 +15,7 @@ public class Libro {
 	@Column(nullable = false, unique = true)
 	private String titulo;
 	private String sinopsis;
+	@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "id_saga")
 	private Saga saga;
@@ -22,6 +25,7 @@ public class Libro {
 	@Transient //No lo calcula la bd, lo calculamos nosotros
 	private Double valoracion;
 
+	@JsonIgnoreProperties({"libros"})
 	@ManyToMany(fetch = FetchType.LAZY)
 	@JoinTable(
 		name = "libros_autores",
@@ -37,7 +41,8 @@ public class Libro {
 		inverseJoinColumns = @JoinColumn(name = "id_genero")
 	)
 	private List<Genero> generos;
-	
+
+	@JsonIgnore
 	@OneToMany(mappedBy = "libro")
 	private List<HistorialClub> historialesLibro;
 

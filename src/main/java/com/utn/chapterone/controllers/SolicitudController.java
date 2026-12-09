@@ -1,7 +1,11 @@
 package com.utn.chapterone.controllers;
 
+import com.utn.chapterone.dto.solicitud.SolicitudInputDTO;
+import com.utn.chapterone.dto.solicitud.SolicitudOutputDTO;
 import com.utn.chapterone.entities.Solicitud;
 import com.utn.chapterone.services.SolicitudService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,8 +22,16 @@ public class SolicitudController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<Solicitud> obtenerTodos() {
         return solicitudService.obtenerTodos();
+    }
+
+    @GetMapping("/club/{idClub}")
+    public ResponseEntity<SolicitudOutputDTO> obtenerMiSolicitudPorClub(@PathVariable Integer idClub) {
+        return solicitudService.obtenerMiSolicitudPorClub(idClub)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{id}")
@@ -28,8 +40,8 @@ public class SolicitudController {
     }
 
     @PostMapping
-    public Solicitud crear(@RequestBody Solicitud solicitud) {
-        return solicitudService.crear(solicitud);
+    public ResponseEntity<SolicitudOutputDTO> crear(@RequestBody SolicitudInputDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(solicitudService.crear(dto));
     }
 
     @PutMapping("/{id}")

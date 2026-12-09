@@ -1,5 +1,6 @@
 package com.utn.chapterone.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -21,6 +22,7 @@ public class PosteoClub {
     @JoinColumn(name = "id_usuario")
     private Usuario usuario;
 
+    @JsonIgnoreProperties({"posteos", "historialesClub", "solicitudes"})
     @ManyToOne
     @JoinColumn(name = "id_club")
     private Club club;
