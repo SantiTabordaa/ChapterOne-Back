@@ -119,6 +119,47 @@ class LibroServiceTest {
         assertTrue(res.isEmpty());
     }
 
+    @Test
+    void testBuscarSinFiltrosDelegaAFindAll() {
+        Libro l1 = crearLibro(1, "Dune", List.of(cienciaFiccion));
+        when(libroRepository.findAll()).thenReturn(List.of(l1));
+        when(lecturaRepository.obtenerValoracionPromedio(1)).thenReturn(4.5);
+
+        List<LibroOutputDTO> res = libroService.buscar(null, "   ", "");
+
+        assertEquals(1, res.size());
+        assertEquals("Dune", res.get(0).getTitulo());
+        verify(libroRepository).findAll();
+        verify(libroRepository, never()).buscarConFiltros(any(), any(), any());
+    }
+
+    @Test
+    void testBuscarConGeneroIdYTextoNormalizaParametrosYDelegaAlRepositorio() {
+        Libro l1 = crearLibro(2, "El Nombre del Viento", List.of(fantasia));
+        when(libroRepository.buscarConFiltros(1, null, "Rothfuss")).thenReturn(List.of(l1));
+        when(lecturaRepository.obtenerValoracionPromedio(2)).thenReturn(4.9);
+
+        List<LibroOutputDTO> res = libroService.buscar(1, "  ", "  Rothfuss  ");
+
+        assertEquals(1, res.size());
+        assertEquals("El Nombre del Viento", res.get(0).getTitulo());
+        verify(libroRepository).buscarConFiltros(1, null, "Rothfuss");
+        verify(libroRepository, never()).findAll();
+    }
+
+    @Test
+    void testBuscarPorNombreDeGeneroNormalizaYDelega() {
+        Libro l1 = crearLibro(3, "Fundación", List.of(cienciaFiccion));
+        when(libroRepository.buscarConFiltros(null, "Ciencia Ficción", null)).thenReturn(List.of(l1));
+        when(lecturaRepository.obtenerValoracionPromedio(3)).thenReturn(4.7);
+
+        List<LibroOutputDTO> res = libroService.buscar(null, " Ciencia Ficción ", null);
+
+        assertEquals(1, res.size());
+        assertEquals(3, res.get(0).getIdLibro());
+        verify(libroRepository).buscarConFiltros(null, "Ciencia Ficción", null);
+    }
+
     private Genero crearGenero(int id, String nombre) {
         Genero g = new Genero();
         g.setIdGenero(id);
