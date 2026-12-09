@@ -20,8 +20,12 @@ public class LibroController {
     }
 
     @GetMapping("")
-    public ResponseEntity<List<LibroOutputDTO>> getAll() {
-        return ResponseEntity.ok(libroService.getAll());
+    public ResponseEntity<List<LibroOutputDTO>> getAll(
+            @RequestParam(required = false) Integer generoId,
+            @RequestParam(required = false) String genero,
+            @RequestParam(required = false) String q
+    ) {
+        return ResponseEntity.ok(libroService.buscar(generoId, genero, q));
     }
 
     @GetMapping("/recomendados")

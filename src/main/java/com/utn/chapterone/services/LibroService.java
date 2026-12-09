@@ -50,6 +50,28 @@ public class LibroService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional
+    public List<LibroOutputDTO> buscar(Integer generoId, String generoNombre, String q) {
+        String normalizedGenero = normalizeParam(generoNombre);
+        String normalizedQ = normalizeParam(q);
+
+        if (generoId == null && normalizedGenero == null && normalizedQ == null) {
+            return getAll();
+        }
+
+        return libroRepository.buscarConFiltros(generoId, normalizedGenero, normalizedQ).stream()
+                .map(this::toOutputDTO)
+                .collect(Collectors.toList());
+    }
+
+    private String normalizeParam(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public LibroOutputDTO getById(Integer id) {
         Libro libro = libroRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
