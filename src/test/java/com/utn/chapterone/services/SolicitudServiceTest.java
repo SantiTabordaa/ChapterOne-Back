@@ -348,7 +348,7 @@ class SolicitudServiceTest {
         pendiente.setFechaSolicitud(fechaSolic);
 
         when(solicitudRepository.findByIdForUpdate(81)).thenReturn(Optional.of(pendiente));
-        when(authz.isClubAdmin(20)).thenReturn(true);
+        when(authz.isExactClubAdmin(20)).thenReturn(true);
         when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SolicitudOutputDTO out = solicitudService.aceptar(81);
@@ -368,7 +368,7 @@ class SolicitudServiceTest {
         pendiente.setEstado("pendiente");
 
         when(solicitudRepository.findByIdForUpdate(82)).thenReturn(Optional.of(pendiente));
-        when(authz.isClubAdmin(20)).thenReturn(true);
+        when(authz.isExactClubAdmin(20)).thenReturn(true);
         when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SolicitudOutputDTO out = solicitudService.aceptar(82);
@@ -386,7 +386,7 @@ class SolicitudServiceTest {
         pendiente.setEstado("Pendiente");
 
         when(solicitudRepository.findByIdForUpdate(86)).thenReturn(Optional.of(pendiente));
-        when(authz.isClubAdmin(20)).thenReturn(false);
+        when(authz.isExactClubAdmin(20)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> solicitudService.aceptar(86));
         verify(solicitudRepository, never()).save(any());
@@ -401,7 +401,7 @@ class SolicitudServiceTest {
         aceptada.setEstado("Aceptado");
 
         when(solicitudRepository.findByIdForUpdate(83)).thenReturn(Optional.of(aceptada));
-        when(authz.isClubAdmin(20)).thenReturn(true);
+        when(authz.isExactClubAdmin(20)).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> solicitudService.aceptar(83));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
@@ -429,7 +429,7 @@ class SolicitudServiceTest {
         pendiente.setFechaUnion(fechaSolic);
 
         when(solicitudRepository.findByIdForUpdate(84)).thenReturn(Optional.of(pendiente));
-        when(authz.isClubAdmin(20)).thenReturn(true);
+        when(authz.isExactClubAdmin(20)).thenReturn(true);
         when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SolicitudOutputDTO out = solicitudService.rechazar(84);
@@ -449,7 +449,7 @@ class SolicitudServiceTest {
         rechazada.setEstado("Rechazado");
 
         when(solicitudRepository.findByIdForUpdate(85)).thenReturn(Optional.of(rechazada));
-        when(authz.isClubAdmin(20)).thenReturn(true);
+        when(authz.isExactClubAdmin(20)).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> solicitudService.rechazar(85));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());

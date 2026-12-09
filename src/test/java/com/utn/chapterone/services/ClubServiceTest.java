@@ -187,7 +187,7 @@ class ClubServiceTest {
         assertFalse(json.contains("hashed-secret"));
         assertFalse(json.contains("\"email\""));
         assertFalse(json.contains("\"password\""));
-        assertFalse(json.contains("\"rol\""));
+        assertFalse(json.contains("\"rol\":\"user\""));
     }
 
     @Test
@@ -219,7 +219,7 @@ class ClubServiceTest {
         assertFalse(json.contains("clara.privado@example.com"));
         assertFalse(json.contains("\"email\""));
         assertFalse(json.contains("\"password\""));
-        assertFalse(json.contains("\"rol\""));
+        assertFalse(json.contains("\"rol\":\"user\""));
     }
 
     @Test

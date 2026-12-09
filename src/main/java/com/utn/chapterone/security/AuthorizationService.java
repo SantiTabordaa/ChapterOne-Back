@@ -110,6 +110,11 @@ public class AuthorizationService {
     public boolean isClubAdmin(Integer clubId) {
         if (clubId == null) return false;
         if (isAdmin()) return true;
+        return isExactClubAdmin(clubId);
+    }
+
+    public boolean isExactClubAdmin(Integer clubId) {
+        if (clubId == null) return false;
         Integer uid = currentUserId();
         if (uid == null) return false;
 
@@ -165,7 +170,6 @@ public class AuthorizationService {
 
     public boolean canManageSolicitud(Integer solicitudId) {
         if (solicitudId == null) return false;
-        if (isAdmin()) return true;
         Integer uid = currentUserId();
         if (uid == null) return false;
 

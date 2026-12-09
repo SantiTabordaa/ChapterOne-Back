@@ -2,6 +2,7 @@ package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.club.ClubDetalleDTO;
 import com.utn.chapterone.dto.club.ClubListadoDTO;
+import com.utn.chapterone.dto.club.MiembroClubDTO;
 import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.services.ClubService;

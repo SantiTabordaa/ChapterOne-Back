@@ -149,6 +149,19 @@ public class ClubService {
         return dto;
     }
 
+    @Transactional(readOnly = true)
+    public List<MiembroClubDTO> obtenerMiembros(Integer idClub) {
+        Club club = obtenerPorId(idClub);
+        if (!authz.canViewClubContent(idClub)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo los miembros pueden ver el listado de miembros en un club privado."
+            );
+        }
+        Integer adminId = club.getAdmin() != null ? club.getAdmin().getIdUsuario() : null;
+        return construirListadoMiembros(club, adminId);
+    }
+
     @Transactional
     public void eliminarMiembro(Integer idClub, Integer idUsuario) {
         Club club = obtenerPorId(idClub);
@@ -251,7 +264,10 @@ public class ClubService {
             for (Solicitud s : aceptadas) {
                 Usuario u = s.getUsuario();
                 if (u != null && u.getIdUsuario() != null && idsAgregados.add(u.getIdUsuario())) {
-                    miembros.add(new MiembroClubDTO(u, false));
+                    String rol = (s.getRol() != null && !s.getRol().isBlank())
+                            ? s.getRol()
+                            : SolicitudService.ROL_MIEMBRO;
+                    miembros.add(new MiembroClubDTO(u, rol, s.getFechaUnion(), false));
                 }
             }
         }

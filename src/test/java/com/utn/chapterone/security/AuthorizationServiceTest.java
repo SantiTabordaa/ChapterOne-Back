@@ -115,6 +115,13 @@ class AuthorizationServiceTest {
 
         assertTrue(authz.isClubAdmin(1));
         assertFalse(authz.isClubAdmin(2));
+        assertTrue(authz.isExactClubAdmin(1));
+        assertFalse(authz.isExactClubAdmin(2));
+
+        // Admin global no es administrador de este club para gestionar solicitudes
+        authenticateUser(1, "adminGlobal", Roles.ADMIN);
+        assertTrue(authz.isClubAdmin(1));
+        assertFalse(authz.isExactClubAdmin(1));
     }
 
     @Test
