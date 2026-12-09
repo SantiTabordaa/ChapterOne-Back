@@ -1,4 +1,5 @@
 package com.utn.chapterone.entities;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import jakarta.persistence.*;
 import java.util.List;
 
@@ -57,6 +58,9 @@ public class Club {
 	public void setAdmin(Usuario admin) {
 		this.admin = admin;
 	}
+	public Boolean getPrivado() {
+		return privado;
+	}
 	public Boolean isPrivado() {
 		return privado;
 	}
@@ -84,6 +88,7 @@ public class Club {
 	 
 
 
+	@JsonCreator
 	public Club() {
 		super();
 	}

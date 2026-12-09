@@ -1,10 +1,12 @@
 package com.utn.chapterone.config;
 
 import com.utn.chapterone.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -39,6 +41,19 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.setCharacterEncoding("UTF-8");
+                    String path = request.getRequestURI() != null
+                            ? request.getRequestURI().replace("\"", "\\\"")
+                            : "";
+                    response.getWriter().write(
+                            "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Tu sesión expiró o no estás autenticado. Iniciá sesión nuevamente.\",\"path\":\""
+                                    + path
+                                    + "\"}"
+                    );
+                }))
                 .authorizeHttpRequests(auth -> auth
                         // Nivel 1: Invitados y público general
                         .requestMatchers("/api/auth/**", "/images/**", "/uploads/**", "/error").permitAll()
