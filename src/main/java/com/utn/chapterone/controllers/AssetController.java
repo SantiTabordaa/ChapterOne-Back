@@ -1,5 +1,6 @@
 package com.utn.chapterone.controllers;
 
+import com.utn.chapterone.services.ImageStorageService;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.MediaType;
@@ -10,35 +11,44 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.MalformedURLException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Locale;
+import java.util.Optional;
 
 @RestController
 public class AssetController {
 
-    private static final Path BASE_UPLOADS_DIR = Paths.get("uploads");
+    private final ImageStorageService imageStorageService;
+
+    public AssetController(ImageStorageService imageStorageService) {
+        this.imageStorageService = imageStorageService;
+    }
 
     @GetMapping("/uploads/{entidad}/{nombre}")
     public ResponseEntity<Resource> getAsset(
             @PathVariable String entidad,
             @PathVariable String nombre
     ) throws MalformedURLException {
-        Path entityPath = BASE_UPLOADS_DIR.resolve(entidad).normalize();
-        Path filePath = entityPath.resolve(nombre).normalize();
-
-        if (!filePath.startsWith(BASE_UPLOADS_DIR)) {
+        if (!imageStorageService.isSupportedEntity(entidad) || !imageStorageService.isValidFileName(nombre)) {
             return ResponseEntity.badRequest().build();
         }
 
-        if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
+        Optional<Path> resolved = imageStorageService.resolveAsset(entidad, nombre);
+        if (resolved.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
-        Resource resource = new UrlResource(filePath.toUri());
-        MediaType contentType = MediaTypeFactory.getMediaType(resource)
-                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+        Resource resource = new UrlResource(resolved.get().toUri());
+        MediaType contentType = resolveMediaType(resource, nombre);
 
         return ResponseEntity.ok().contentType(contentType).body(resource);
+    }
+
+    private MediaType resolveMediaType(Resource resource, String nombre) {
+        if (nombre.toLowerCase(Locale.ROOT).endsWith(".webp")) {
+            return MediaType.parseMediaType("image/webp");
+        }
+        return MediaTypeFactory.getMediaType(resource)
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
     }
 }

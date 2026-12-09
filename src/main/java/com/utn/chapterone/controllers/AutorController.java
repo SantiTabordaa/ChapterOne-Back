@@ -4,7 +4,10 @@ import com.utn.chapterone.dto.autor.AutorDetalleDto;
 import com.utn.chapterone.dto.autor.AutorListadoDto;
 import com.utn.chapterone.entities.Autor;
 import com.utn.chapterone.services.AutorService;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -41,6 +44,14 @@ public class AutorController {
     @PutMapping("/{id}")
     public Autor actualizar(@PathVariable Integer id, @RequestBody Autor autor) {
         return autorService.actualizar(id, autor);
+    }
+
+    @PostMapping(value = "/{id}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Autor> subirFoto(
+            @PathVariable Integer id,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(autorService.actualizarFoto(id, file));
     }
 
     @DeleteMapping("/{id}")

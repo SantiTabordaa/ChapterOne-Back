@@ -10,4 +10,5 @@ import java.util.Optional;
 @Repository
 public interface SagaRepository extends JpaRepository<Saga, Integer> {
     Optional<Saga> findByNombre(String nombre);
+    Optional<Saga> findByNombreIgnoreCase(String nombre);
 }

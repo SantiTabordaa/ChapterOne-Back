@@ -31,4 +31,6 @@ public interface LibroRepository extends JpaRepository<Libro, Integer> {
             @Param("generoNombre") String generoNombre,
             @Param("q") String q
     );
+
+    boolean existsBySaga_IdSaga(Integer idSaga);
 }
