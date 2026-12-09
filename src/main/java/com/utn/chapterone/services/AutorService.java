@@ -78,6 +78,8 @@ public class AutorService {
         autor.setNacionalidad(autorActualizado.getNacionalidad());
         autor.setFechaNacimiento(autorActualizado.getFechaNacimiento());
         autor.setFechaFallecimiento(autorActualizado.getFechaFallecimiento());
+        autor.setLugarNacimiento(autorActualizado.getLugarNacimiento());
+        autor.setLugarFallecimiento(autorActualizado.getLugarFallecimiento());
         autor.setResumen(autorActualizado.getResumen());
         if (autorActualizado.getUrlFoto() != null && !autorActualizado.getUrlFoto().isBlank()) {
             autor.setUrlFoto(autorActualizado.getUrlFoto());

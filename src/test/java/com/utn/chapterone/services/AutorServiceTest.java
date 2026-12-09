@@ -70,6 +70,8 @@ class AutorServiceTest {
         Autor payload = new Autor();
         payload.setNombre("Jorge Luis");
         payload.setApellido("Borges");
+        payload.setLugarNacimiento("Buenos Aires");
+        payload.setLugarFallecimiento("Ginebra");
         payload.setUrlFoto(null);
 
         when(autorRepository.findById(5)).thenReturn(Optional.of(existing));
@@ -78,6 +80,8 @@ class AutorServiceTest {
         Autor updated = autorService.actualizar(5, payload);
 
         assertEquals("Jorge Luis", updated.getNombre());
+        assertEquals("Buenos Aires", updated.getLugarNacimiento());
+        assertEquals("Ginebra", updated.getLugarFallecimiento());
         assertEquals("/uploads/autores/autor-5-existing.jpg", updated.getUrlFoto());
     }
 
