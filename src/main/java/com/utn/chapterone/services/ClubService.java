@@ -1,7 +1,10 @@
 package com.utn.chapterone.services;
 
 import com.utn.chapterone.dto.club.ClubListadoDTO;
+import com.utn.chapterone.dto.club.MiembroClubDTO;
 import com.utn.chapterone.entities.Club;
+import com.utn.chapterone.entities.Solicitud;
+import com.utn.chapterone.entities.Usuario;
 import com.utn.chapterone.repositories.ClubRepository;
 import com.utn.chapterone.repositories.SolicitudRepository;
 import com.utn.chapterone.repositories.UsuarioRepository;
@@ -10,11 +13,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class ClubService {
+
+    public static final String ROL_ADMINISTRADOR_CLUB = "administrador_club";
 
     private final ClubRepository clubRepository;
     private final SolicitudRepository solicitudRepository;
@@ -74,6 +82,51 @@ public class ClubService {
         return clubRepository.findAll().stream()
                 .map(this::convertirAListadoDTO)
                 .collect(Collectors.toList());
+    }
+
+    public List<MiembroClubDTO> obtenerMiembros(Integer idClub) {
+        Club club = obtenerPorId(idClub);
+        List<MiembroClubDTO> miembros = new ArrayList<>();
+        Set<Integer> incluidos = new HashSet<>();
+
+        Usuario administradorClub = club.getAdmin();
+        if (administradorClub != null) {
+            miembros.add(toMiembroDTO(administradorClub, ROL_ADMINISTRADOR_CLUB, null, true));
+            if (administradorClub.getIdUsuario() != null) {
+                incluidos.add(administradorClub.getIdUsuario());
+            }
+        }
+
+        for (Solicitud solicitud : solicitudRepository.findAceptadasPorClub(idClub)) {
+            Usuario usuario = solicitud.getUsuario();
+            if (usuario == null) {
+                continue;
+            }
+            Integer idUsuario = usuario.getIdUsuario();
+            if (idUsuario != null && !incluidos.add(idUsuario)) {
+                continue;
+            }
+            String rol = (solicitud.getRol() != null && !solicitud.getRol().isBlank())
+                    ? solicitud.getRol()
+                    : SolicitudService.ROL_MIEMBRO;
+            miembros.add(toMiembroDTO(usuario, rol, solicitud.getFechaUnion(), false));
+        }
+
+        return miembros;
+    }
+
+    private MiembroClubDTO toMiembroDTO(
+            Usuario usuario,
+            String rol,
+            java.util.Date fechaUnion,
+            boolean esAdministradorClub
+    ) {
+        MiembroClubDTO dto = new MiembroClubDTO();
+        dto.poblarDesde(usuario);
+        dto.setRol(rol);
+        dto.setFechaUnion(fechaUnion);
+        dto.setEsAdministradorClub(esAdministradorClub);
+        return dto;
     }
 
     private ClubListadoDTO convertirAListadoDTO(Club club) {

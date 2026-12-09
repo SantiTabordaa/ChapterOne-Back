@@ -1,6 +1,7 @@
 package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.club.ClubListadoDTO;
+import com.utn.chapterone.dto.club.MiembroClubDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.services.ClubService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,6 +32,11 @@ public class ClubController {
     @GetMapping("/{id}")
     public Club obtenerPorId(@PathVariable Integer id) {
         return clubService.obtenerPorId(id);
+    }
+
+    @GetMapping("/{id}/miembros")
+    public List<MiembroClubDTO> obtenerMiembros(@PathVariable Integer id) {
+        return clubService.obtenerMiembros(id);
     }
 
     @PostMapping

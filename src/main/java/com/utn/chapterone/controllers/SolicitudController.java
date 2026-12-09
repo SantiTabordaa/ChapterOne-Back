@@ -2,6 +2,7 @@ package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.solicitud.SolicitudInputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudOutputDTO;
+import com.utn.chapterone.dto.solicitud.SolicitudPendienteDTO;
 import com.utn.chapterone.entities.Solicitud;
 import com.utn.chapterone.services.SolicitudService;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,24 @@ public class SolicitudController {
         return solicitudService.obtenerMiSolicitudPorClub(idClub)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/club/{idClub}/pendientes")
+    @PreAuthorize("@authz.isClubAdmin(#idClub)")
+    public List<SolicitudPendienteDTO> obtenerPendientesPorClub(@PathVariable Integer idClub) {
+        return solicitudService.obtenerPendientesPorClub(idClub);
+    }
+
+    @PatchMapping("/{id}/aceptar")
+    @PreAuthorize("isAuthenticated()")
+    public SolicitudOutputDTO aceptar(@PathVariable Integer id) {
+        return solicitudService.aceptar(id);
+    }
+
+    @PatchMapping("/{id}/rechazar")
+    @PreAuthorize("isAuthenticated()")
+    public SolicitudOutputDTO rechazar(@PathVariable Integer id) {
+        return solicitudService.rechazar(id);
     }
 
     @GetMapping("/{id}")
