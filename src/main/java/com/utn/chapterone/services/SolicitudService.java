@@ -2,6 +2,7 @@ package com.utn.chapterone.services;
 
 import com.utn.chapterone.dto.solicitud.SolicitudInputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudOutputDTO;
+import com.utn.chapterone.dto.solicitud.SolicitudPendienteDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.entities.Solicitud;
 import com.utn.chapterone.entities.Usuario;
@@ -11,6 +12,7 @@ import com.utn.chapterone.repositories.UsuarioRepository;
 import com.utn.chapterone.security.AuthorizationService;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -62,6 +64,50 @@ public class SolicitudService {
         return solicitudRepository
                 .findTopByUsuario_IdUsuarioAndClub_IdClubOrderByIdSolicitudDesc(uid, idClub)
                 .map(this::toOutputDTO);
+    }
+
+    @Transactional
+    public List<SolicitudPendienteDTO> obtenerPendientesPorClub(Integer idClub) {
+        if (!clubRepository.existsById(idClub)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Club no encontrado");
+        }
+        return solicitudRepository.findPendientesPorClub(idClub).stream()
+                .map(this::toPendienteDTO)
+                .toList();
+    }
+
+    @Transactional
+    public SolicitudOutputDTO aceptar(Integer id) {
+        Solicitud solicitud = obtenerParaGestionConBloqueo(id);
+        validarEstadoPendiente(solicitud);
+
+        solicitud.setEstado(ESTADO_ACEPTADO);
+        solicitud.setRol(ROL_MIEMBRO);
+        solicitud.setFechaUnion(Date.valueOf(LocalDate.now()));
+
+        return toOutputDTO(solicitudRepository.save(solicitud));
+    }
+
+    @Transactional
+    public SolicitudOutputDTO rechazar(Integer id) {
+        Solicitud solicitud = obtenerParaGestionConBloqueo(id);
+        validarEstadoPendiente(solicitud);
+
+        solicitud.setEstado(ESTADO_RECHAZADO);
+        solicitud.setRol(null);
+        solicitud.setFechaUnion(null);
+
+        return toOutputDTO(solicitudRepository.save(solicitud));
+    }
+
+    private Solicitud obtenerParaGestionConBloqueo(Integer id) {
+        Solicitud solicitud = solicitudRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
+        Integer idClub = solicitud.getClub() != null ? solicitud.getClub().getIdClub() : null;
+        if (idClub == null || !authz.isClubAdmin(idClub)) {
+            throw new AccessDeniedException("No tienes permisos suficientes para realizar esta acción.");
+        }
+        return solicitud;
     }
 
     @Transactional
@@ -161,6 +207,28 @@ public class SolicitudService {
         dto.setFechaSolicitud(solicitud.getFechaSolicitud());
         dto.setFechaUnion(solicitud.getFechaUnion());
         return dto;
+    }
+
+    public SolicitudPendienteDTO toPendienteDTO(Solicitud solicitud) {
+        SolicitudPendienteDTO dto = new SolicitudPendienteDTO();
+        dto.setIdSolicitud(solicitud.getIdSolicitud());
+        if (solicitud.getClub() != null) {
+            dto.setIdClub(solicitud.getClub().getIdClub());
+        }
+        dto.setEstado(normalizarEstado(solicitud.getEstado()));
+        dto.setFechaSolicitud(solicitud.getFechaSolicitud());
+        dto.poblarDesde(solicitud.getUsuario());
+        return dto;
+    }
+
+    private void validarEstadoPendiente(Solicitud solicitud) {
+        String estadoNormalizado = normalizarEstado(solicitud.getEstado());
+        if (!ESTADO_PENDIENTE.equals(estadoNormalizado)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "La solicitud ya fue procesada y no está pendiente"
+            );
+        }
     }
 
     private String normalizarEstado(String estado) {

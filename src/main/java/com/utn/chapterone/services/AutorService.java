@@ -2,6 +2,7 @@ package com.utn.chapterone.services;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import com.utn.chapterone.dto.autor.AutorListadoDto;
 import com.utn.chapterone.dto.autor.AutorDetalleDto;
 import com.utn.chapterone.dto.autor.LibroAutorDto;
@@ -16,9 +17,11 @@ import java.util.stream.Collectors;
 public class AutorService {
 
     private final AutorRepository autorRepository;
+    private final ImageStorageService imageStorageService;
 
-    public AutorService(AutorRepository autorRepository) {
+    public AutorService(AutorRepository autorRepository, ImageStorageService imageStorageService) {
         this.autorRepository = autorRepository;
+        this.imageStorageService = imageStorageService;
     }
 
     public List<Autor> obtenerTodos() {
@@ -75,17 +78,37 @@ public class AutorService {
         autor.setNacionalidad(autorActualizado.getNacionalidad());
         autor.setFechaNacimiento(autorActualizado.getFechaNacimiento());
         autor.setFechaFallecimiento(autorActualizado.getFechaFallecimiento());
+        autor.setLugarNacimiento(autorActualizado.getLugarNacimiento());
+        autor.setLugarFallecimiento(autorActualizado.getLugarFallecimiento());
         autor.setResumen(autorActualizado.getResumen());
-        autor.setUrlFoto(autorActualizado.getUrlFoto());
+        if (autorActualizado.getUrlFoto() != null && !autorActualizado.getUrlFoto().isBlank()) {
+            autor.setUrlFoto(autorActualizado.getUrlFoto());
+        }
 
         return autorRepository.save(autor);
     }
 
-    public void eliminar(Integer id) {
-        autorRepository.findById(id)
+    @Transactional
+    public Autor actualizarFoto(Integer id, MultipartFile file) {
+        Autor autor = autorRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
 
+        String previousUrl = autor.getUrlFoto();
+        String newUrl = imageStorageService.saveImage(ImageStorageService.ENTITY_AUTORES, id, file);
+        autor.setUrlFoto(newUrl);
+        Autor actualizado = autorRepository.save(autor);
+
+        imageStorageService.scheduleCleanupAfterReplace(previousUrl, newUrl);
+        return actualizado;
+    }
+
+    @Transactional
+    public void eliminar(Integer id) {
+        Autor autor = autorRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
+        String previousUrl = autor.getUrlFoto();
         autorRepository.deleteById(id);
+        imageStorageService.scheduleDeleteAfterCommit(previousUrl);
     }
 
     private AutorListadoDto mapearAutorListado(Autor autor) {

@@ -41,6 +41,11 @@ public class ClubController {
         return clubService.obtenerResenasLibroMes(id);
     }
 
+    @GetMapping("/{id}/miembros")
+    public List<MiembroClubDTO> obtenerMiembros(@PathVariable Integer id) {
+        return clubService.obtenerMiembros(id);
+    }
+
     @PostMapping
     public Club crear(@RequestBody Club club) {
         return clubService.crear(club);

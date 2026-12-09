@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
 @Service
 public class ClubService {
 
+    public static final String ROL_ADMINISTRADOR_CLUB = "administrador_club";
+
     private final ClubRepository clubRepository;
     private final SolicitudRepository solicitudRepository;
     private final UsuarioRepository usuarioRepository;
