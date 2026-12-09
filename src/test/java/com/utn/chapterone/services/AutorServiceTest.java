@@ -47,7 +47,7 @@ class AutorServiceTest {
         Autor result = autorService.actualizarFoto(5, file);
 
         assertEquals("/uploads/autores/autor-5-new.png", result.getUrlFoto());
-        verify(imageStorageService).deleteIfExternal("/uploads/autores/autor-5-old.jpg");
+        verify(imageStorageService).scheduleCleanupAfterReplace("/uploads/autores/autor-5-old.jpg", "/uploads/autores/autor-5-new.png");
     }
 
     @Test
@@ -96,6 +96,6 @@ class AutorServiceTest {
         autorService.eliminar(5);
 
         verify(autorRepository).deleteById(5);
-        verify(imageStorageService).deleteIfExternal("/uploads/autores/autor-5-uploaded.jpg");
+        verify(imageStorageService).scheduleDeleteAfterCommit("/uploads/autores/autor-5-uploaded.jpg");
     }
 }

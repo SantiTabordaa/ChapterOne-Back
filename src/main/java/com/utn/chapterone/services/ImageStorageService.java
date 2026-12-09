@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -25,12 +28,14 @@ public class ImageStorageService {
     public static final String ENTITY_AUTORES = "autores";
 
     private static final Logger log = LoggerFactory.getLogger(ImageStorageService.class);
-    private static final Set<String> ALLOWED_ENTITIES = Set.of(ENTITY_LIBROS, ENTITY_AUTORES);
-    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "image/jpeg",
-            "image/jpg",
-            "image/png",
-            "image/webp"
+    private static final Map<String, String> ENTITY_PREFIXES = Map.of(
+            ENTITY_LIBROS, "libro",
+            ENTITY_AUTORES, "autor"
+    );
+    private static final Map<String, Set<String>> MIME_TYPES_BY_EXTENSION = Map.of(
+            "jpg", Set.of("image/jpeg", "image/jpg"),
+            "png", Set.of("image/png"),
+            "webp", Set.of("image/webp")
     );
     private static final long MAX_FILE_SIZE_BYTES = 5L * 1024 * 1024;
 
@@ -39,14 +44,25 @@ public class ImageStorageService {
 
     @Autowired
     public ImageStorageService(
-            @Value("${app.uploads.dir:${user.home}/uploads}") String externalUploadsDir
+            @Value("${app.uploads.dir:}") String externalUploadsDir
     ) {
-        this(Paths.get(externalUploadsDir), Paths.get("uploads"));
+        this(resolveExternalRoot(externalUploadsDir), Paths.get("uploads"));
     }
 
     ImageStorageService(Path externalUploadsDir, Path seedUploadsDir) {
         this.externalUploadsDir = externalUploadsDir.toAbsolutePath().normalize();
         this.seedUploadsDir = seedUploadsDir.toAbsolutePath().normalize();
+    }
+
+    private static Path resolveExternalRoot(String configuredDir) {
+        if (configuredDir == null || configuredDir.isBlank()) {
+            return Paths.get(System.getProperty("user.home"), "uploads");
+        }
+        return Paths.get(configuredDir.trim());
+    }
+
+    Path getExternalUploadsDir() {
+        return externalUploadsDir;
     }
 
     public String saveImage(String entity, Integer entityId, MultipartFile file) {
@@ -61,7 +77,7 @@ public class ImageStorageService {
         }
 
         String extension = extractValidatedExtension(file.getOriginalFilename());
-        validateContentType(file.getContentType());
+        validateContentTypeMatchesExtension(file.getContentType(), extension);
 
         byte[] bytes;
         try {
@@ -71,21 +87,17 @@ public class ImageStorageService {
         }
 
         String detectedFormat = detectImageFormat(bytes);
-        if (detectedFormat == null || !matchesExtension(detectedFormat, extension)) {
+        if (detectedFormat == null || !detectedFormat.equals(extension)) {
             throw new BadRequestException("El archivo no es una imagen válida (formatos permitidos: JPG, PNG, WEBP).");
         }
 
-        String prefix = ENTITY_LIBROS.equals(entity) ? "libro" : "autor";
+        String prefix = ENTITY_PREFIXES.get(entity);
         String fileName = prefix + "-" + entityId + "-" + UUID.randomUUID() + "." + extension;
-
-        Path entityDir = externalUploadsDir.resolve(entity).normalize();
-        Path targetPath = entityDir.resolve(fileName).normalize();
-        if (!targetPath.startsWith(entityDir)) {
-            throw new BadRequestException("Nombre de archivo inválido.");
-        }
+        Path targetPath = resolveSafePath(externalUploadsDir, entity, fileName)
+                .orElseThrow(() -> new BadRequestException("Nombre de archivo inválido."));
 
         try {
-            Files.createDirectories(entityDir);
+            Files.createDirectories(targetPath.getParent());
             Files.write(targetPath, bytes);
         } catch (IOException ex) {
             throw new IllegalStateException("No se pudo guardar la imagen en disco.", ex);
@@ -99,44 +111,67 @@ public class ImageStorageService {
             return Optional.empty();
         }
 
-        Optional<Path> external = resolveInBase(externalUploadsDir, entity, fileName);
+        Optional<Path> external = resolveExistingFile(externalUploadsDir, entity, fileName);
         if (external.isPresent()) {
             return external;
         }
-        return resolveInBase(seedUploadsDir, entity, fileName);
+        return resolveExistingFile(seedUploadsDir, entity, fileName);
     }
 
     public void deleteIfExternal(String relativeUrl) {
-        if (relativeUrl == null || !relativeUrl.startsWith("/uploads/")) {
-            return;
-        }
-        String remainder = relativeUrl.substring("/uploads/".length());
-        String[] parts = remainder.split("/");
-        if (parts.length != 2) {
-            return;
-        }
+        resolveExternalUrlPath(relativeUrl).ifPresent(target -> {
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException ex) {
+                log.warn("No se pudo eliminar la imagen anterior {}: {}", target, ex.getMessage());
+            }
+        });
+    }
 
-        String entity = parts[0];
-        String fileName = parts[1];
-        if (!isSupportedEntity(entity) || !isValidFileName(fileName)) {
+    /**
+     * Registra la limpieza del archivo anterior tras el commit (y del nuevo si hay rollback).
+     * Si no hay transacción activa, elimina el archivo anterior de inmediato.
+     */
+    public void scheduleCleanupAfterReplace(String previousUrl, String newUrl) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    if (previousUrl != null && !previousUrl.equals(newUrl)) {
+                        deleteIfExternal(previousUrl);
+                    }
+                }
+
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        deleteIfExternal(newUrl);
+                    }
+                }
+            });
+        } else if (previousUrl != null && !previousUrl.equals(newUrl)) {
+            deleteIfExternal(previousUrl);
+        }
+    }
+
+    public void scheduleDeleteAfterCommit(String relativeUrl) {
+        if (relativeUrl == null) {
             return;
         }
-
-        Path entityDir = externalUploadsDir.resolve(entity).normalize();
-        Path target = entityDir.resolve(fileName).normalize();
-        if (!target.startsWith(entityDir)) {
-            return;
-        }
-
-        try {
-            Files.deleteIfExists(target);
-        } catch (IOException ex) {
-            log.warn("No se pudo eliminar la imagen anterior {}: {}", target, ex.getMessage());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteIfExternal(relativeUrl);
+                }
+            });
+        } else {
+            deleteIfExternal(relativeUrl);
         }
     }
 
     public boolean isSupportedEntity(String entity) {
-        return entity != null && ALLOWED_ENTITIES.contains(entity);
+        return entity != null && ENTITY_PREFIXES.containsKey(entity);
     }
 
     public boolean isValidFileName(String fileName) {
@@ -148,16 +183,33 @@ public class ImageStorageService {
                 && !fileName.contains("..");
     }
 
-    private Optional<Path> resolveInBase(Path baseDir, String entity, String fileName) {
-        Path entityDir = baseDir.resolve(entity).normalize();
-        Path candidate = entityDir.resolve(fileName).normalize();
-        if (!candidate.startsWith(entityDir)) {
+    private Optional<Path> resolveSafePath(Path baseDir, String entity, String fileName) {
+        if (!isSupportedEntity(entity) || !isValidFileName(fileName)) {
             return Optional.empty();
         }
-        if (Files.exists(candidate) && Files.isRegularFile(candidate)) {
-            return Optional.of(candidate);
+        Path entityDir = baseDir.resolve(entity).normalize();
+        Path target = entityDir.resolve(fileName).normalize();
+        if (!target.startsWith(entityDir)) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        return Optional.of(target);
+    }
+
+    private Optional<Path> resolveExistingFile(Path baseDir, String entity, String fileName) {
+        return resolveSafePath(baseDir, entity, fileName)
+                .filter(candidate -> Files.exists(candidate) && Files.isRegularFile(candidate));
+    }
+
+    private Optional<Path> resolveExternalUrlPath(String relativeUrl) {
+        if (relativeUrl == null || !relativeUrl.startsWith("/uploads/")) {
+            return Optional.empty();
+        }
+        String remainder = relativeUrl.substring("/uploads/".length());
+        String[] parts = remainder.split("/");
+        if (parts.length != 2) {
+            return Optional.empty();
+        }
+        return resolveSafePath(externalUploadsDir, parts[0], parts[1]);
     }
 
     private String extractValidatedExtension(String originalFilename) {
@@ -170,19 +222,21 @@ public class ImageStorageService {
             throw new BadRequestException("El archivo debe tener una extensión válida (JPG, PNG o WEBP).");
         }
         String ext = cleaned.substring(dotIndex + 1).toLowerCase(Locale.ROOT);
-        if (!Set.of("jpg", "jpeg", "png", "webp").contains(ext)) {
+        String normalized = ext.equals("jpeg") ? "jpg" : ext;
+        if (!MIME_TYPES_BY_EXTENSION.containsKey(normalized)) {
             throw new BadRequestException("Formato de imagen no soportado. Permitidos: JPG, PNG, WEBP.");
         }
-        return ext.equals("jpeg") ? "jpg" : ext;
+        return normalized;
     }
 
-    private void validateContentType(String contentType) {
+    private void validateContentTypeMatchesExtension(String contentType, String normalizedExtension) {
         if (contentType == null || contentType.isBlank()) {
             return;
         }
         String normalized = contentType.toLowerCase(Locale.ROOT).split(";")[0].trim();
-        if (!ALLOWED_CONTENT_TYPES.contains(normalized)) {
-            throw new BadRequestException("Tipo de contenido no permitido. Debe ser una imagen JPG, PNG o WEBP.");
+        Set<String> expectedMimes = MIME_TYPES_BY_EXTENSION.get(normalizedExtension);
+        if (expectedMimes == null || !expectedMimes.contains(normalized)) {
+            throw new BadRequestException("El tipo MIME no coincide con la extensión del archivo (permitidos: JPG, PNG, WEBP).");
         }
     }
 
@@ -215,9 +269,5 @@ public class ImageStorageService {
             return "webp";
         }
         return null;
-    }
-
-    private boolean matchesExtension(String detectedFormat, String normalizedExtension) {
-        return detectedFormat.equals(normalizedExtension);
     }
 }

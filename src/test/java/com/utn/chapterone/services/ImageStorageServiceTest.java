@@ -9,6 +9,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -113,5 +114,18 @@ class ImageStorageServiceTest {
 
         assertFalse(Files.exists(externalFile));
         assertTrue(Files.exists(seedFile), "Nunca debe borrar assets del seed en el repo");
+    }
+
+    @Test
+    void constructor_blankConfiguredDir_fallsBackToUserHomeUploads() {
+        ImageStorageService defaultService = new ImageStorageService("   ");
+        Path expected = Paths.get(System.getProperty("user.home"), "uploads").toAbsolutePath().normalize();
+        assertEquals(expected, defaultService.getExternalUploadsDir());
+    }
+
+    @Test
+    void saveImage_mismatchedMimeTypeAndExtension_throwsBadRequest() {
+        MockMultipartFile mismatchedMime = new MockMultipartFile("file", "real.jpg", "image/png", VALID_JPEG);
+        assertThrows(BadRequestException.class, () -> service.saveImage(ImageStorageService.ENTITY_LIBROS, 1, mismatchedMime));
     }
 }

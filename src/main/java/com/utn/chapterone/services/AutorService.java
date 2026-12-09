@@ -98,16 +98,17 @@ public class AutorService {
         autor.setUrlFoto(newUrl);
         Autor actualizado = autorRepository.save(autor);
 
-        imageStorageService.deleteIfExternal(previousUrl);
+        imageStorageService.scheduleCleanupAfterReplace(previousUrl, newUrl);
         return actualizado;
     }
 
+    @Transactional
     public void eliminar(Integer id) {
         Autor autor = autorRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
         String previousUrl = autor.getUrlFoto();
         autorRepository.deleteById(id);
-        imageStorageService.deleteIfExternal(previousUrl);
+        imageStorageService.scheduleDeleteAfterCommit(previousUrl);
     }
 
     private AutorListadoDto mapearAutorListado(Autor autor) {

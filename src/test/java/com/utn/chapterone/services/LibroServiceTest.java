@@ -1,6 +1,8 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.Libro.LibroInputDTO;
 import com.utn.chapterone.dto.Libro.LibroOutputDTO;
+import com.utn.chapterone.entities.Autor;
 import com.utn.chapterone.entities.Genero;
 import com.utn.chapterone.entities.Lectura;
 import com.utn.chapterone.entities.Libro;
@@ -179,7 +181,7 @@ class LibroServiceTest {
         LibroOutputDTO dto = libroService.actualizarPortada(4, file);
 
         assertEquals("/uploads/libros/libro-4-new.jpg", dto.getUrlPortada());
-        verify(imageStorageService).deleteIfExternal("/uploads/libros/libro-4-old.jpg");
+        verify(imageStorageService).scheduleCleanupAfterReplace("/uploads/libros/libro-4-old.jpg", "/uploads/libros/libro-4-new.jpg");
     }
 
     @Test
@@ -192,6 +194,35 @@ class LibroServiceTest {
     }
 
     @Test
+    void testUpdatePreservaUrlPortadaSiLlegaNullOVacia() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        libro.setUrlPortada("/uploads/libros/libro-4-existing.jpg");
+
+        Autor autor = new Autor();
+        autor.setIdAutor(1);
+        autor.setNombre("Frank");
+        autor.setApellido("Herbert");
+
+        LibroInputDTO dto = new LibroInputDTO();
+        dto.setTitulo("Dune (Edición revisada)");
+        dto.setSinopsis("Clásico de ciencia ficción");
+        dto.setUrlPortada("   ");
+        dto.setAutoresIds(List.of(1));
+        dto.setGenerosIds(List.of(2));
+
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+        when(autorRepository.findById(1)).thenReturn(Optional.of(autor));
+        when(generoRepository.findById(2)).thenReturn(Optional.of(cienciaFiccion));
+        when(libroRepository.save(libro)).thenReturn(libro);
+        when(lecturaRepository.obtenerValoracionPromedio(4)).thenReturn(4.8);
+
+        LibroOutputDTO updated = libroService.update(4, dto);
+
+        assertEquals("Dune (Edición revisada)", updated.getTitulo());
+        assertEquals("/uploads/libros/libro-4-existing.jpg", updated.getUrlPortada());
+    }
+
+    @Test
     void testDeleteEliminaImagenExternaAsociada() {
         Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
         libro.setUrlPortada("/uploads/libros/libro-4-uploaded.jpg");
@@ -200,7 +231,7 @@ class LibroServiceTest {
         libroService.delete(4);
 
         verify(libroRepository).deleteById(4);
-        verify(imageStorageService).deleteIfExternal("/uploads/libros/libro-4-uploaded.jpg");
+        verify(imageStorageService).scheduleDeleteAfterCommit("/uploads/libros/libro-4-uploaded.jpg");
     }
 
     private Genero crearGenero(int id, String nombre) {

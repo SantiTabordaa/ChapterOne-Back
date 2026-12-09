@@ -274,17 +274,18 @@ public class LibroService {
         libro.setUrlPortada(newUrl);
         Libro libroActualizado = libroRepository.save(libro);
 
-        imageStorageService.deleteIfExternal(previousUrl);
+        imageStorageService.scheduleCleanupAfterReplace(previousUrl, newUrl);
         return toOutputDTO(libroActualizado);
     }
 
+    @Transactional
     public void delete(Integer id) {
         Libro libro = libroRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
         String previousUrl = libro.getUrlPortada();
         libroRepository.deleteById(id);
         if (imageStorageService != null) {
-            imageStorageService.deleteIfExternal(previousUrl);
+            imageStorageService.scheduleDeleteAfterCommit(previousUrl);
         }
     }
 
