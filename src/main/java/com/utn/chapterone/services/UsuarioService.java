@@ -155,7 +155,7 @@ public class UsuarioService {
         if (dto.getRol() != null && !dto.getRol().isBlank()) {
             if (callerIsAdmin) {
                 if (!Roles.esRolValido(dto.getRol())) {
-                    throw new BadRequestException("Rol inválido. Valores permitidos: user, moderator, admin.");
+                    throw new BadRequestException("Rol inválido. Valores permitidos: user, admin.");
                 }
                 String nuevoRol = dto.getRol().trim().toLowerCase();
                 if (usuario.isAdmin() && !Roles.ADMIN.equals(nuevoRol)

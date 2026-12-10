@@ -29,6 +29,11 @@ public class PosteoClub {
     @JoinColumn(name = "id_club")
     private Club club;
 
+    private Boolean denunciado = false;
+
+    @Column(length = 500)
+    private String motivoDenuncia;
+
     public PosteoClub() {
     }
 
@@ -85,5 +90,21 @@ public class PosteoClub {
 
     public void setClub(Club club) {
         this.club = club;
+    }
+
+    public Boolean getDenunciado() {
+        return denunciado;
+    }
+
+    public void setDenunciado(Boolean denunciado) {
+        this.denunciado = denunciado;
+    }
+
+    public String getMotivoDenuncia() {
+        return motivoDenuncia;
+    }
+
+    public void setMotivoDenuncia(String motivoDenuncia) {
+        this.motivoDenuncia = motivoDenuncia;
     }
 }

@@ -149,9 +149,9 @@ class UsuarioServiceTest {
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UsuarioUpdateDTO promote = new UsuarioUpdateDTO();
-        promote.setRol(Roles.MODERATOR);
+        promote.setRol(Roles.ADMIN);
         Usuario updated = usuarioService.actualizar(2, promote, true);
-        assertEquals(Roles.MODERATOR, updated.getRol());
+        assertEquals(Roles.ADMIN, updated.getRol());
 
         Usuario onlyAdmin = sampleUser(1, "admin", "admin@example.com", Roles.ADMIN);
         when(usuarioRepository.findById(1)).thenReturn(Optional.of(onlyAdmin));

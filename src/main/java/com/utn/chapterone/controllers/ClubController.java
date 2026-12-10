@@ -1,11 +1,15 @@
 package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.club.ClubDetalleDTO;
+import com.utn.chapterone.dto.club.ClubInputDTO;
 import com.utn.chapterone.dto.club.ClubListadoDTO;
+import com.utn.chapterone.dto.club.LibroMesInputDTO;
 import com.utn.chapterone.dto.club.MiembroClubDTO;
 import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.services.ClubService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -48,20 +52,31 @@ public class ClubController {
     }
 
     @PostMapping
-    public Club crear(@RequestBody Club club) {
-        return clubService.crear(club);
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ClubDetalleDTO> crear(@Valid @RequestBody ClubInputDTO clubInput) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(clubService.crear(clubInput));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@authz.isClubAdmin(#id)")
-    public Club actualizar(@PathVariable Integer id, @RequestBody Club club) {
-        return clubService.actualizar(id, club);
+    public ClubDetalleDTO actualizar(@PathVariable Integer id, @Valid @RequestBody ClubInputDTO clubInput) {
+        return clubService.actualizar(id, clubInput);
+    }
+
+    @PutMapping("/{id}/libro-mes")
+    @PreAuthorize("@authz.isClubAdmin(#id)")
+    public ClubDetalleDTO establecerLibroMes(
+            @PathVariable Integer id,
+            @Valid @RequestBody LibroMesInputDTO input
+    ) {
+        return clubService.establecerLibroMes(id, input);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@authz.isClubAdmin(#id)")
-    public void eliminar(@PathVariable Integer id) {
+    public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
         clubService.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}/miembros/{idUsuario}")

@@ -2,8 +2,10 @@ package com.utn.chapterone.services;
 
 import com.utn.chapterone.dto.autor.AutorDTO;
 import com.utn.chapterone.dto.club.ClubDetalleDTO;
+import com.utn.chapterone.dto.club.ClubInputDTO;
 import com.utn.chapterone.dto.club.ClubListadoDTO;
 import com.utn.chapterone.dto.club.LibroClubMesDTO;
+import com.utn.chapterone.dto.club.LibroMesInputDTO;
 import com.utn.chapterone.dto.club.MiembroClubDTO;
 import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 import com.utn.chapterone.dto.usuario.UsuarioResumenDTO;
@@ -14,10 +16,15 @@ import com.utn.chapterone.entities.Libro;
 import com.utn.chapterone.entities.Resena;
 import com.utn.chapterone.entities.Solicitud;
 import com.utn.chapterone.entities.Usuario;
+import com.utn.chapterone.exceptions.BadRequestException;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
+import com.utn.chapterone.exceptions.UnauthorizedException;
 import com.utn.chapterone.repositories.ClubRepository;
+import com.utn.chapterone.repositories.GeneroRepository;
 import com.utn.chapterone.repositories.HistorialClubRepository;
 import com.utn.chapterone.repositories.LecturaRepository;
+import com.utn.chapterone.repositories.LibroRepository;
 import com.utn.chapterone.repositories.PosteoClubRepository;
 import com.utn.chapterone.repositories.ResenaRepository;
 import com.utn.chapterone.repositories.SolicitudRepository;
@@ -27,6 +34,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.time.YearMonth;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -44,6 +53,8 @@ public class ClubService {
     private final ClubRepository clubRepository;
     private final SolicitudRepository solicitudRepository;
     private final UsuarioRepository usuarioRepository;
+    private final GeneroRepository generoRepository;
+    private final LibroRepository libroRepository;
     private final HistorialClubRepository historialClubRepository;
     private final PosteoClubRepository posteoClubRepository;
     private final ResenaRepository resenaRepository;
@@ -56,6 +67,8 @@ public class ClubService {
             ClubRepository clubRepository,
             SolicitudRepository solicitudRepository,
             UsuarioRepository usuarioRepository,
+            GeneroRepository generoRepository,
+            LibroRepository libroRepository,
             HistorialClubRepository historialClubRepository,
             PosteoClubRepository posteoClubRepository,
             ResenaRepository resenaRepository,
@@ -67,6 +80,8 @@ public class ClubService {
         this.clubRepository = clubRepository;
         this.solicitudRepository = solicitudRepository;
         this.usuarioRepository = usuarioRepository;
+        this.generoRepository = generoRepository;
+        this.libroRepository = libroRepository;
         this.historialClubRepository = historialClubRepository;
         this.posteoClubRepository = posteoClubRepository;
         this.resenaRepository = resenaRepository;
@@ -88,7 +103,13 @@ public class ClubService {
     @Transactional(readOnly = true)
     public ClubDetalleDTO obtenerDetalle(Integer id) {
         Club club = obtenerPorId(id);
+        Optional<HistorialClub> historialActual = historialClubRepository
+                .findFirstByClubIdClubOrderByIdHistorialDesc(id);
+        return construirDetalle(club, historialActual);
+    }
 
+    private ClubDetalleDTO construirDetalle(Club club, Optional<HistorialClub> historialActual) {
+        Integer id = club.getIdClub();
         Integer adminId = club.getAdmin() != null ? club.getAdmin().getIdUsuario() : null;
         boolean esAdminGlobal = authz.isAdmin();
         boolean esMiembro = authz.isClubMember(id);
@@ -98,9 +119,10 @@ public class ClubService {
         boolean puedeVerPosteos = esMiembro || esAdminGlobal;
 
         ClubDetalleDTO dto = new ClubDetalleDTO();
-        dto.setIdClub(club.getIdClub());
+        dto.setIdClub(id);
         dto.setNombreClub(club.getNombreClub());
         dto.setDescripcion(club.getDescrip());
+        dto.setIdGenero(club.getGenero() != null ? club.getGenero().getIdGenero() : null);
         dto.setGenero(club.getGenero() != null ? club.getGenero().getNombreGen() : null);
         dto.setEsPrivado(esPrivado);
         dto.setAdmin(club.getAdmin() != null ? new UsuarioResumenDTO(club.getAdmin()) : null);
@@ -109,9 +131,6 @@ public class ClubService {
         dto.setPuedeGestionar(puedeGestionar);
         dto.setPuedeVerContenidoInterno(puedeVerContenidoInterno);
         dto.setPuedeVerPosteos(puedeVerPosteos);
-
-        Optional<HistorialClub> historialActual = historialClubRepository
-                .findFirstByClubIdClubOrderByIdHistorialDesc(id);
 
         if (historialActual.isPresent()) {
             HistorialClub h = historialActual.get();
@@ -207,32 +226,123 @@ public class ClubService {
                 .collect(Collectors.toList());
     }
 
-    public Club crear(Club club) {
+    @Transactional
+    public ClubDetalleDTO crear(ClubInputDTO input) {
         Integer uid = authz.currentUserId();
-        if (uid != null) {
-            usuarioRepository.findById(uid).ifPresent(club::setAdmin);
+        if (uid == null) {
+            throw new UnauthorizedException("Debes iniciar sesión para crear un club");
         }
-        return clubRepository.save(club);
+        Usuario admin = usuarioRepository.findById(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+        if (input.getIdLibroMes() == null) {
+            throw new BadRequestException("Debes seleccionar un libro del mes inicial para el club");
+        }
+
+        String nombreClub = input.getNombreClub().trim();
+        if (clubRepository.existsByNombreClubIgnoreCase(nombreClub)) {
+            throw new ConflictException("Ya existe un club con ese nombre");
+        }
+
+        Genero genero = generoRepository.findById(input.getIdGenero())
+                .orElseThrow(() -> new ResourceNotFoundException("Género no encontrado"));
+        Libro libro = libroRepository.findById(input.getIdLibroMes())
+                .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
+        validarLibroPerteneceAGenero(libro, genero);
+
+        Club club = new Club();
+        club.setNombreClub(nombreClub);
+        club.setDescrip(input.getDescripcion() != null ? input.getDescripcion().trim() : null);
+        club.setGenero(genero);
+        club.setPrivado(Boolean.TRUE.equals(input.getEsPrivado()));
+        club.setAdmin(admin);
+
+        Club guardado = clubRepository.save(club);
+
+        HistorialClub historial = new HistorialClub();
+        historial.setClub(guardado);
+        historial.setLibro(libro);
+        historial.setMesAnio(resolverMesAnio(input.getMesAnio()));
+        HistorialClub historialGuardado = historialClubRepository.save(historial);
+
+        return construirDetalle(guardado, Optional.of(historialGuardado));
     }
 
-    public Club actualizar(Integer id, Club clubActualizado) {
+    @Transactional
+    public ClubDetalleDTO actualizar(Integer id, ClubInputDTO input) {
         Club club = obtenerPorId(id);
-
-        club.setNombreClub(clubActualizado.getNombreClub());
-        club.setDescrip(clubActualizado.getDescrip());
-        club.setGenero(clubActualizado.getGenero());
-        club.setPrivado(clubActualizado.isPrivado());
-
-        if (authz.isAdmin() && clubActualizado.getAdmin() != null) {
-            club.setAdmin(clubActualizado.getAdmin());
+        String nombreClub = input.getNombreClub().trim();
+        if (clubRepository.existsByNombreClubIgnoreCaseAndIdClubNot(nombreClub, id)) {
+            throw new ConflictException("Ya existe un club con ese nombre");
         }
 
-        return clubRepository.save(club);
+        Genero genero = generoRepository.findById(input.getIdGenero())
+                .orElseThrow(() -> new ResourceNotFoundException("Género no encontrado"));
+
+        club.setNombreClub(nombreClub);
+        club.setDescrip(input.getDescripcion() != null ? input.getDescripcion().trim() : null);
+        club.setGenero(genero);
+        club.setPrivado(Boolean.TRUE.equals(input.getEsPrivado()));
+
+        Club actualizado = clubRepository.save(club);
+        Optional<HistorialClub> historialActual = historialClubRepository
+                .findFirstByClubIdClubOrderByIdHistorialDesc(actualizado.getIdClub());
+        return construirDetalle(actualizado, historialActual);
     }
 
+    @Transactional
+    public ClubDetalleDTO establecerLibroMes(Integer idClub, LibroMesInputDTO input) {
+        Club club = obtenerPorId(idClub);
+        Libro libro = libroRepository.findById(input.getIdLibro())
+                .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
+        validarLibroPerteneceAGenero(libro, club.getGenero());
+
+        String mesAnio = resolverMesAnio(input.getMesAnio());
+        HistorialClub historial = historialClubRepository
+                .findFirstByClubIdClubAndMesAnioOrderByIdHistorialDesc(idClub, mesAnio)
+                .orElseGet(() -> {
+                    HistorialClub nuevo = new HistorialClub();
+                    nuevo.setClub(club);
+                    nuevo.setMesAnio(mesAnio);
+                    return nuevo;
+                });
+        historial.setLibro(libro);
+        HistorialClub guardado = historialClubRepository.save(historial);
+
+        return construirDetalle(club, Optional.of(guardado));
+    }
+
+    @Transactional
     public void eliminar(Integer id) {
         Club club = obtenerPorId(id);
+        List<HistorialClub> historiales = historialClubRepository.findByClubIdClub(id);
+        if (historiales != null && !historiales.isEmpty()) {
+            historialClubRepository.deleteAll(historiales);
+        }
         clubRepository.delete(club);
+    }
+
+    private void validarLibroPerteneceAGenero(Libro libro, Genero genero) {
+        if (genero == null || genero.getIdGenero() == null) {
+            return;
+        }
+        boolean coincide = libro.getGeneros() != null
+                && libro.getGeneros().stream()
+                        .anyMatch(g -> g != null && Objects.equals(g.getIdGenero(), genero.getIdGenero()));
+        if (!coincide) {
+            throw new BadRequestException("El libro del mes debe pertenecer al género del club.");
+        }
+    }
+
+    private String resolverMesAnio(String mesAnio) {
+        if (mesAnio == null || mesAnio.isBlank()) {
+            return YearMonth.now().toString();
+        }
+        String trimmed = mesAnio.trim();
+        if (!trimmed.matches("\\d{4}-(0[1-9]|1[0-2])")) {
+            throw new BadRequestException("El formato de mes y año debe ser YYYY-MM");
+        }
+        return trimmed;
     }
 
     public List<ClubListadoDTO> obtenerTodosListado() {

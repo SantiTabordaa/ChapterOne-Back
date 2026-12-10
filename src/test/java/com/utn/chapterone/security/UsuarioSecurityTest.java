@@ -35,7 +35,6 @@ class UsuarioSecurityTest {
         Usuario usuario = new Usuario();
         assertEquals(Roles.USER, usuario.getRol());
         assertFalse(usuario.isAdmin());
-        assertFalse(usuario.isModerator());
 
         usuario.setRol(Roles.ADMIN);
         assertEquals(Roles.ADMIN, usuario.getRol());
@@ -43,11 +42,6 @@ class UsuarioSecurityTest {
 
         usuario.setRol(Roles.USER);
         assertEquals(Roles.USER, usuario.getRol());
-        assertFalse(usuario.isAdmin());
-
-        usuario.setRol(Roles.MODERATOR);
-        assertEquals(Roles.MODERATOR, usuario.getRol());
-        assertTrue(usuario.isModerator());
         assertFalse(usuario.isAdmin());
     }
 

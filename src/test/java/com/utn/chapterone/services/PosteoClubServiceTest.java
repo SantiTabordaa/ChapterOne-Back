@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -185,5 +186,162 @@ class PosteoClubServiceTest {
         Set<ConstraintViolation<PosteoClubInputDTO>> valido =
                 validator.validate(new PosteoClubInputDTO(null, "Posteo válido"));
         assertTrue(valido.isEmpty());
+    }
+
+    @Test
+    void denunciarPosteoAjenoMarcaDenunciadoYOcultaMotivoALector() {
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(50);
+        posteo.setClub(club);
+        posteo.setUsuario(miembro);
+        posteo.setContenido("Posteo con spoiler");
+
+        when(authz.currentUserId()).thenReturn(99);
+        when(posteoClubRepository.findById(50)).thenReturn(Optional.of(posteo));
+        when(authz.isAdmin()).thenReturn(false);
+        when(authz.isClubMember(1)).thenReturn(true);
+        when(authz.isExactClubAdmin(1)).thenReturn(false);
+        when(posteoClubRepository.save(any(PosteoClub.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PosteoClubDTO dto = posteoClubService.denunciar(50, "Spoilers sin aviso");
+
+        assertTrue(posteo.getDenunciado());
+        assertEquals("Spoilers sin aviso", posteo.getMotivoDenuncia());
+        assertNull(dto.getDenunciado());
+        assertNull(dto.getMotivoDenuncia());
+    }
+
+    @Test
+    void denunciarPropioPosteoDevuelve400() {
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(51);
+        posteo.setClub(club);
+        posteo.setUsuario(miembro);
+
+        when(authz.currentUserId()).thenReturn(miembro.getIdUsuario());
+        when(posteoClubRepository.findById(51)).thenReturn(Optional.of(posteo));
+        when(authz.isAdmin()).thenReturn(false);
+        when(authz.isClubMember(1)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> posteoClubService.denunciar(51, "Spam")
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(posteoClubRepository, never()).save(any());
+    }
+
+    @Test
+    void denunciarPosteoSinSerMiembroDevuelve403() {
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(52);
+        posteo.setClub(club);
+        posteo.setUsuario(miembro);
+
+        when(authz.currentUserId()).thenReturn(999);
+        when(posteoClubRepository.findById(52)).thenReturn(Optional.of(posteo));
+        when(authz.isAdmin()).thenReturn(false);
+        when(authz.isClubMember(1)).thenReturn(false);
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> posteoClubService.denunciar(52, "Spam")
+        );
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    void obtenerDenunciadosParaClubAdminExponeMotivoYParaNoAdminDevuelve403() {
+        PosteoClub denunciado = new PosteoClub();
+        denunciado.setIdPosteo(60);
+        denunciado.setClub(club);
+        denunciado.setUsuario(miembro);
+        denunciado.setContenido("Contenido reportado");
+        denunciado.setDenunciado(true);
+        denunciado.setMotivoDenuncia("Lenguaje ofensivo");
+
+        when(clubRepository.findById(1)).thenReturn(Optional.of(club));
+        when(authz.isClubAdmin(1)).thenReturn(false);
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> posteoClubService.obtenerDenunciados(1)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+
+        when(authz.isClubAdmin(1)).thenReturn(true);
+        when(authz.isExactClubAdmin(1)).thenReturn(true);
+        when(posteoClubRepository.findByClubIdClubAndDenunciadoTrueOrderByFechaHoraCreacionDescIdPosteoDesc(1))
+                .thenReturn(List.of(denunciado));
+
+        List<PosteoClubDTO> resultado = posteoClubService.obtenerDenunciados(1);
+        assertEquals(1, resultado.size());
+        assertTrue(resultado.get(0).getDenunciado());
+        assertEquals("Lenguaje ofensivo", resultado.get(0).getMotivoDenuncia());
+    }
+
+    @Test
+    void desestimarDenunciaLimpiaEstadoYMotivo() {
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(70);
+        posteo.setClub(club);
+        posteo.setUsuario(miembro);
+        posteo.setContenido("Posteo válido");
+        posteo.setDenunciado(true);
+        posteo.setMotivoDenuncia("Falsa alarma");
+
+        when(posteoClubRepository.findById(70)).thenReturn(Optional.of(posteo));
+        when(posteoClubRepository.save(any(PosteoClub.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(authz.isAdmin()).thenReturn(true);
+
+        PosteoClubDTO dto = posteoClubService.desestimarDenuncia(70);
+
+        assertFalse(posteo.getDenunciado());
+        assertNull(posteo.getMotivoDenuncia());
+        assertFalse(dto.getDenunciado());
+        assertNull(dto.getMotivoDenuncia());
+    }
+
+    @Test
+    void denunciarPosteoConMotivoVacioDevuelve400() {
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(71);
+        posteo.setClub(club);
+        posteo.setUsuario(miembro);
+
+        when(authz.currentUserId()).thenReturn(99);
+        when(posteoClubRepository.findById(71)).thenReturn(Optional.of(posteo));
+        when(authz.isAdmin()).thenReturn(false);
+        when(authz.isClubMember(1)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> posteoClubService.denunciar(71, "   ")
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(posteoClubRepository, never()).save(any());
+    }
+
+    @Test
+    void denunciarPosteoYaDenunciadoDevuelve409() {
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(72);
+        posteo.setClub(club);
+        posteo.setUsuario(miembro);
+        posteo.setDenunciado(true);
+        posteo.setMotivoDenuncia("Motivo previo");
+
+        when(authz.currentUserId()).thenReturn(99);
+        when(posteoClubRepository.findById(72)).thenReturn(Optional.of(posteo));
+        when(authz.isAdmin()).thenReturn(false);
+        when(authz.isClubMember(1)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> posteoClubService.denunciar(72, "Otro motivo")
+        );
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals("Motivo previo", posteo.getMotivoDenuncia());
+        verify(posteoClubRepository, never()).save(any());
     }
 }

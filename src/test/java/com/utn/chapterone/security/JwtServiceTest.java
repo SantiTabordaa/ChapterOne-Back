@@ -57,15 +57,4 @@ class JwtServiceTest {
         assertEquals(1, jwtService.extractUserId(token));
         assertEquals(Roles.ADMIN, jwtService.extractRol(token));
     }
-
-    @Test
-    void testGenerateTokenForModerator() {
-        Usuario usuario = new Usuario();
-        usuario.setIdUsuario(10);
-        usuario.setUsername("carlos.mod");
-        usuario.setRol(Roles.MODERATOR);
-
-        String token = jwtService.generateToken(usuario);
-        assertEquals(Roles.MODERATOR, jwtService.extractRol(token));
-    }
 }
