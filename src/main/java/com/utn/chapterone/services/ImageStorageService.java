@@ -26,11 +26,13 @@ public class ImageStorageService {
 
     public static final String ENTITY_LIBROS = "libros";
     public static final String ENTITY_AUTORES = "autores";
+    public static final String ENTITY_USUARIOS = "usuarios";
 
     private static final Logger log = LoggerFactory.getLogger(ImageStorageService.class);
     private static final Map<String, String> ENTITY_PREFIXES = Map.of(
             ENTITY_LIBROS, "libro",
-            ENTITY_AUTORES, "autor"
+            ENTITY_AUTORES, "autor",
+            ENTITY_USUARIOS, "usuario"
     );
     private static final Map<String, Set<String>> MIME_TYPES_BY_EXTENSION = Map.of(
             "jpg", Set.of("image/jpeg", "image/jpg"),
