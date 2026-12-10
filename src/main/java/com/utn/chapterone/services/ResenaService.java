@@ -139,10 +139,14 @@ public class ResenaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No puedes denunciar tu propia reseña.");
         }
 
+        if (Boolean.TRUE.equals(resena.getDenunciada())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta reseña ya fue denunciada y está en revisión.");
+        }
+
         resena.setDenunciada(true);
         if (motivo != null && !motivo.trim().isEmpty()) {
             resena.setMotivoDenuncia(motivo.trim());
-        } else if (resena.getMotivoDenuncia() == null) {
+        } else {
             resena.setMotivoDenuncia("Contenido inapropiado o spoiler");
         }
 
@@ -180,7 +184,7 @@ public class ResenaService {
                 : new Date();
 
         if (dto.getIdLectura() != null) {
-            if (!authz.ownsLectura(dto.getIdLectura())) {
+            if (!authz.isLecturaOwner(dto.getIdLectura())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes crear una reseña para una lectura ajena.");
             }
             Lectura lectura = lecturaRepository.findById(dto.getIdLectura())
@@ -222,35 +226,10 @@ public class ResenaService {
     }
 
     public ResenaOutputDTO toOutputDTO(Resena resena) {
-        return toOutputDTO(resena, true);
+        return toOutputDTO(resena, authz.isAdmin());
     }
 
-    public ResenaOutputDTO toOutputDTO(Resena resena, boolean incluirMotivoDenuncia) {
-        ResenaOutputDTO dto = new ResenaOutputDTO();
-        dto.setIdResena(resena.getIdResena());
-        dto.setContenido(resena.getContenido());
-        dto.setPuntaje(resena.getPuntaje());
-        dto.setFechaResena(resena.getFechaResena());
-        dto.setDenunciada(Boolean.TRUE.equals(resena.getDenunciada()));
-        dto.setMotivoDenuncia(incluirMotivoDenuncia ? resena.getMotivoDenuncia() : null);
-
-        Lectura lectura = resena.getLectura();
-        if (lectura != null) {
-            dto.setIdLectura(lectura.getIdLectura());
-            if (lectura.getLibro() != null) {
-                dto.setIdLibro(lectura.getLibro().getIdLibro());
-                dto.setTituloLibro(lectura.getLibro().getTitulo());
-            }
-            if (lectura.getUsuario() != null) {
-                Usuario u = lectura.getUsuario();
-                dto.setIdUsuario(u.getIdUsuario());
-                dto.setUsername(u.getUsername());
-                dto.setNombreUsuario(u.getNombre());
-                dto.setApellidoUsuario(u.getApellido());
-                dto.setUrlFotoPerfil(u.getUrlFotoPerfil());
-            }
-        }
-
-        return dto;
+    public ResenaOutputDTO toOutputDTO(Resena resena, boolean incluirDatosModeracion) {
+        return ResenaOutputDTO.fromEntity(resena, incluirDatosModeracion);
     }
 }

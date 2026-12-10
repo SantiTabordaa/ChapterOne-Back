@@ -90,12 +90,11 @@ public class ClubService {
         Club club = obtenerPorId(id);
 
         Integer adminId = club.getAdmin() != null ? club.getAdmin().getIdUsuario() : null;
-        boolean esAdminGlobal = authz.isAdmin();
         boolean esMiembro = authz.isClubMember(id);
         boolean esPrivado = Boolean.TRUE.equals(club.isPrivado());
         boolean puedeGestionar = authz.isClubAdmin(id);
         boolean puedeVerContenidoInterno = authz.canViewClubContent(id);
-        boolean puedeVerPosteos = esMiembro || esAdminGlobal;
+        boolean puedeVerPosteos = puedeVerContenidoInterno;
 
         ClubDetalleDTO dto = new ClubDetalleDTO();
         dto.setIdClub(club.getIdClub());
@@ -110,15 +109,15 @@ public class ClubService {
         dto.setPuedeVerContenidoInterno(puedeVerContenidoInterno);
         dto.setPuedeVerPosteos(puedeVerPosteos);
 
-        Optional<HistorialClub> historialActual = historialClubRepository
-                .findFirstByClubIdClubOrderByIdHistorialDesc(id);
+        if (puedeVerContenidoInterno) {
+            Optional<HistorialClub> historialActual = historialClubRepository
+                    .findFirstByClubIdClubOrderByIdHistorialDesc(id);
 
-        if (historialActual.isPresent()) {
-            HistorialClub h = historialActual.get();
-            dto.setMesAnio(h.getMesAnio());
-            if (h.getLibro() != null) {
-                dto.setLibroMes(convertirALibroClubMesDto(h.getLibro()));
-                if (puedeVerContenidoInterno) {
+            if (historialActual.isPresent()) {
+                HistorialClub h = historialActual.get();
+                dto.setMesAnio(h.getMesAnio());
+                if (h.getLibro() != null) {
+                    dto.setLibroMes(convertirALibroClubMesDto(h.getLibro()));
                     List<Resena> resenasMiembros = resenaRepository.findResenasDeMiembrosPorClubYLibro(
                             id,
                             h.getLibro().getIdLibro(),
@@ -127,9 +126,9 @@ public class ClubService {
                     dto.setCantidadResenasClub((long) resenasMiembros.size());
                     dto.setPromedioClubLibroMes(calcularPromedioPuntajes(resenasMiembros));
                 }
+            } else {
+                dto.setCantidadResenasClub(0L);
             }
-        } else if (puedeVerContenidoInterno) {
-            dto.setCantidadResenasClub(0L);
         }
 
         if (puedeVerPosteos) {

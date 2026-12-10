@@ -3,8 +3,9 @@ package com.utn.chapterone.controllers;
 import com.utn.chapterone.dto.solicitud.SolicitudInputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudOutputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudPendienteDTO;
-import com.utn.chapterone.entities.Solicitud;
+import com.utn.chapterone.dto.solicitud.SolicitudUpdateDTO;
 import com.utn.chapterone.services.SolicitudService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,7 +25,7 @@ public class SolicitudController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<Solicitud> obtenerTodos() {
+    public List<SolicitudOutputDTO> obtenerTodos() {
         return solicitudService.obtenerTodos();
     }
 
@@ -54,8 +55,9 @@ public class SolicitudController {
     }
 
     @GetMapping("/{id}")
-    public Solicitud obtenerPorId(@PathVariable Integer id) {
-        return solicitudService.obtenerPorId(id);
+    @PreAuthorize("@authz.canViewSolicitud(#id)")
+    public SolicitudOutputDTO obtenerPorId(@PathVariable Integer id) {
+        return solicitudService.obtenerPorIdDto(id);
     }
 
     @PostMapping
@@ -64,9 +66,9 @@ public class SolicitudController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@authz.canManageSolicitud(#id)")
-    public Solicitud actualizar(@PathVariable Integer id, @RequestBody Solicitud solicitud) {
-        return solicitudService.actualizar(id, solicitud);
+    @PreAuthorize("hasRole('ADMIN')")
+    public SolicitudOutputDTO actualizar(@PathVariable Integer id, @Valid @RequestBody SolicitudUpdateDTO dto) {
+        return solicitudService.actualizar(id, dto);
     }
 
     @DeleteMapping("/{id}")

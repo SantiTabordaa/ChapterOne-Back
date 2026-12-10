@@ -186,4 +186,26 @@ class PosteoClubServiceTest {
                 validator.validate(new PosteoClubInputDTO(null, "Posteo válido"));
         assertTrue(valido.isEmpty());
     }
+
+    @Test
+    void obtenerPorClubPermiteLecturaEnClubPublicoYRechazaPrivadoSinAcceso() {
+        when(clubRepository.findById(1)).thenReturn(Optional.of(club));
+        when(authz.canViewClubContent(1)).thenReturn(true);
+        when(posteoClubRepository.findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(1))
+                .thenReturn(java.util.List.of());
+
+        assertTrue(posteoClubService.obtenerPorClub(1).isEmpty());
+
+        Club clubPrivado = new Club();
+        clubPrivado.setIdClub(2);
+        clubPrivado.setPrivado(true);
+        when(clubRepository.findById(2)).thenReturn(Optional.of(clubPrivado));
+        when(authz.canViewClubContent(2)).thenReturn(false);
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> posteoClubService.obtenerPorClub(2)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
 }

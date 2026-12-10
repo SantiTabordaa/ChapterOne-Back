@@ -18,6 +18,7 @@ public class HistorialClubController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<HistorialClub> all() {
         return service.obtenerTodos();
     }
@@ -38,7 +39,7 @@ public class HistorialClubController {
     }
 
     @PostMapping
-    @PreAuthorize("@authz.isClubAdmin(#h.club.idClub)")
+    @PreAuthorize("@authz.isClubAdmin(#h?.club?.idClub)")
     public HistorialClub crear(@RequestBody HistorialClub h) {
         return service.crear(h);
     }

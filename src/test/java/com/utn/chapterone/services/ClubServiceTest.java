@@ -131,9 +131,8 @@ class ClubServiceTest {
     }
 
     @Test
-    void obtenerDetalleClubPublicoComoInvitadoExponeSoloDatosPublicosYCuentaAdmin() throws Exception {
+    void obtenerDetalleClubPublicoComoInvitadoExponeContenidoPublicoIncluidosPosteos() throws Exception {
         when(clubRepository.findById(1)).thenReturn(Optional.of(clubPublico));
-        when(authz.isAdmin()).thenReturn(false);
         when(authz.isClubMember(1)).thenReturn(false);
         when(authz.isClubAdmin(1)).thenReturn(false);
         when(authz.canViewClubContent(1)).thenReturn(true);
@@ -145,6 +144,14 @@ class ClubServiceTest {
         Resena rMiembro = crearResena(2, miembro, 4.0, false, null);
         when(resenaRepository.findResenasDeMiembrosPorClubYLibro(1, 55, 10))
                 .thenReturn(List.of(rAdmin, rMiembro));
+
+        PosteoClub posteo = new PosteoClub();
+        posteo.setIdPosteo(77);
+        posteo.setContenido("Debate abierto");
+        posteo.setFechaHoraCreacion(LocalDateTime.of(2026, 12, 2, 18, 0));
+        posteo.setUsuario(adminClub);
+        when(posteoClubRepository.findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(1))
+                .thenReturn(List.of(posteo));
 
         Solicitud solMiembro = new Solicitud();
         solMiembro.setIdSolicitud(11);
@@ -164,20 +171,20 @@ class ClubServiceTest {
         assertFalse(dto.getEsMiembro());
         assertFalse(dto.getPuedeGestionar());
         assertTrue(dto.getPuedeVerContenidoInterno());
-        assertFalse(dto.getPuedeVerPosteos());
+        assertTrue(dto.getPuedeVerPosteos());
         assertEquals(4.5, dto.getPromedioClubLibroMes());
         assertEquals(2L, dto.getCantidadResenasClub());
         assertNotNull(dto.getLibroMes());
         assertEquals("El imperio final", dto.getLibroMes().getTitulo());
         assertEquals(4.67, dto.getLibroMes().getValoracionGeneral());
         assertEquals(1, dto.getLibroMes().getAutores().size());
-        assertTrue(dto.getPosteos().isEmpty());
+        assertEquals(1, dto.getPosteos().size());
+        assertEquals("Debate abierto", dto.getPosteos().get(0).getContenido());
         assertEquals(2, dto.getMiembros().size());
         assertTrue(dto.getMiembros().get(0).getEsAdminClub());
         assertEquals("clara.club", dto.getMiembros().get(0).getUsername());
         assertFalse(dto.getMiembros().get(1).getEsAdminClub());
         assertEquals("mateo.lector", dto.getMiembros().get(1).getUsername());
-        verify(posteoClubRepository, never()).findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(any());
 
         // Verificar que la serialización JSON no filtra datos privados de usuarios
         ObjectMapper mapper = new ObjectMapper();
@@ -193,7 +200,6 @@ class ClubServiceTest {
     @Test
     void obtenerDetalleClubPublicoComoMiembroSiMuestraPosteosSinDatosPrivados() throws Exception {
         when(clubRepository.findById(1)).thenReturn(Optional.of(clubPublico));
-        when(authz.isAdmin()).thenReturn(false);
         when(authz.isClubMember(1)).thenReturn(true);
         when(authz.isClubAdmin(1)).thenReturn(false);
         when(authz.canViewClubContent(1)).thenReturn(true);
@@ -223,15 +229,12 @@ class ClubServiceTest {
     }
 
     @Test
-    void obtenerDetalleClubPrivadoComoNoMiembroOcultaContenidoInterno() {
+    void obtenerDetalleClubPrivadoComoNoMiembroOcultaContenidoInternoYLibroDelMes() {
         when(clubRepository.findById(2)).thenReturn(Optional.of(clubPrivado));
-        when(authz.isAdmin()).thenReturn(false);
         when(authz.isClubMember(2)).thenReturn(false);
         when(authz.isClubAdmin(2)).thenReturn(false);
         when(authz.canViewClubContent(2)).thenReturn(false);
         when(solicitudRepository.contarMiembrosAceptadosExcluyendoAdmin(2, 10)).thenReturn(5L);
-        when(historialClubRepository.findFirstByClubIdClubOrderByIdHistorialDesc(2)).thenReturn(Optional.of(historial));
-        when(lecturaRepository.obtenerValoracionPromedio(55)).thenReturn(4.5);
 
         ClubDetalleDTO dto = clubService.obtenerDetalle(2);
 
@@ -240,10 +243,14 @@ class ClubServiceTest {
         assertFalse(dto.getEsMiembro());
         assertFalse(dto.getPuedeGestionar());
         assertFalse(dto.getPuedeVerContenidoInterno());
+        assertFalse(dto.getPuedeVerPosteos());
+        assertNull(dto.getMesAnio());
+        assertNull(dto.getLibroMes());
         assertNull(dto.getPromedioClubLibroMes());
         assertNull(dto.getCantidadResenasClub());
         assertTrue(dto.getPosteos().isEmpty());
         assertTrue(dto.getMiembros().isEmpty());
+        verify(historialClubRepository, never()).findFirstByClubIdClubOrderByIdHistorialDesc(any());
         verify(resenaRepository, never()).findResenasDeMiembrosPorClubYLibro(any(), any(), any());
         verify(posteoClubRepository, never()).findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(any());
         verify(solicitudRepository, never()).findMiembrosAceptadosPorClubExcluyendoAdmin(any(), any());
@@ -252,7 +259,6 @@ class ClubServiceTest {
     @Test
     void obtenerDetalleClubPrivadoComoAdminGlobalNoMiembroPuedeVerYGestionarSinSerMiembro() {
         when(clubRepository.findById(2)).thenReturn(Optional.of(clubPrivado));
-        when(authz.isAdmin()).thenReturn(true);
         when(authz.isClubMember(2)).thenReturn(false);
         when(authz.isClubAdmin(2)).thenReturn(true);
         when(authz.canViewClubContent(2)).thenReturn(true);
@@ -268,6 +274,7 @@ class ClubServiceTest {
         assertFalse(dto.getEsMiembro());
         assertTrue(dto.getPuedeGestionar());
         assertTrue(dto.getPuedeVerContenidoInterno());
+        assertTrue(dto.getPuedeVerPosteos());
     }
 
     @Test
@@ -292,17 +299,18 @@ class ClubServiceTest {
         when(historialClubRepository.findFirstByClubIdClubOrderByIdHistorialDesc(1)).thenReturn(Optional.of(historial));
         when(resenaRepository.findResenasDeMiembrosPorClubYLibro(1, 55, 10)).thenReturn(List.of(denunciada));
 
-        // Como lector común: no recibe motivoDenuncia
+        // Como lector común: no recibe denunciada ni motivoDenuncia
         when(authz.isAdmin()).thenReturn(false);
         List<ResenaOutputDTO> paraLector = clubService.obtenerResenasLibroMes(1);
         assertEquals(1, paraLector.size());
-        assertTrue(paraLector.get(0).getDenunciada());
+        assertNull(paraLector.get(0).getDenunciada());
         assertNull(paraLector.get(0).getMotivoDenuncia());
 
-        // Como admin global: recibe motivoDenuncia
+        // Como admin global: recibe denunciada y motivoDenuncia
         when(authz.isAdmin()).thenReturn(true);
         List<ResenaOutputDTO> paraAdmin = clubService.obtenerResenasLibroMes(1);
         assertEquals(1, paraAdmin.size());
+        assertTrue(paraAdmin.get(0).getDenunciada());
         assertEquals("Contiene spoilers", paraAdmin.get(0).getMotivoDenuncia());
     }
 

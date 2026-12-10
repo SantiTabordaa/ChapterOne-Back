@@ -59,13 +59,14 @@ class JwtServiceTest {
     }
 
     @Test
-    void testGenerateTokenForModerator() {
+    void testLegacyRoleInTokenMapsToUserAuthority() {
         Usuario usuario = new Usuario();
         usuario.setIdUsuario(10);
-        usuario.setUsername("carlos.mod");
-        usuario.setRol(Roles.MODERATOR);
+        usuario.setUsername("carlos.legacy");
+        usuario.setRol("moderator");
 
         String token = jwtService.generateToken(usuario);
-        assertEquals(Roles.MODERATOR, jwtService.extractRol(token));
+        assertEquals("moderator", jwtService.extractRol(token));
+        assertEquals(Roles.ROLE_USER, Roles.toAuthority(jwtService.extractRol(token)));
     }
 }

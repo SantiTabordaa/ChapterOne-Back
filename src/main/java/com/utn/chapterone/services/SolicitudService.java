@@ -3,6 +3,7 @@ package com.utn.chapterone.services;
 import com.utn.chapterone.dto.solicitud.SolicitudInputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudOutputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudPendienteDTO;
+import com.utn.chapterone.dto.solicitud.SolicitudUpdateDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.entities.Solicitud;
 import com.utn.chapterone.entities.Usuario;
@@ -46,13 +47,21 @@ public class SolicitudService {
         this.authz = authz;
     }
 
-    public List<Solicitud> obtenerTodos() {
-        return solicitudRepository.findAll();
+    @Transactional
+    public List<SolicitudOutputDTO> obtenerTodos() {
+        return solicitudRepository.findAll().stream()
+                .map(this::toOutputDTO)
+                .toList();
     }
 
     public Solicitud obtenerPorId(Integer id) {
         return solicitudRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
+    }
+
+    @Transactional
+    public SolicitudOutputDTO obtenerPorIdDto(Integer id) {
+        return toOutputDTO(obtenerPorId(id));
     }
 
     @Transactional
@@ -168,24 +177,38 @@ public class SolicitudService {
         return toOutputDTO(guardada);
     }
 
-    public Solicitud actualizar(Integer id, Solicitud solicitudActualizada) {
-        Solicitud solicitud = obtenerPorId(id);
-
-        solicitud.setEstado(normalizarEstado(solicitudActualizada.getEstado()));
-        solicitud.setFechaSolicitud(solicitudActualizada.getFechaSolicitud());
-        solicitud.setFechaUnion(solicitudActualizada.getFechaUnion());
-        solicitud.setRol(solicitudActualizada.getRol());
-
-        if (authz.isAdmin()) {
-            if (solicitudActualizada.getUsuario() != null) {
-                solicitud.setUsuario(solicitudActualizada.getUsuario());
-            }
-            if (solicitudActualizada.getClub() != null) {
-                solicitud.setClub(solicitudActualizada.getClub());
-            }
+    @Transactional
+    public SolicitudOutputDTO actualizar(Integer id, SolicitudUpdateDTO dto) {
+        if (dto == null || dto.getEstado() == null || dto.getEstado().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado de la solicitud es obligatorio.");
         }
 
-        return solicitudRepository.save(solicitud);
+        Solicitud solicitud = obtenerPorId(id);
+        String estadoNormalizado = normalizarEstado(dto.getEstado());
+        if (!ESTADO_PENDIENTE.equals(estadoNormalizado)
+                && !ESTADO_ACEPTADO.equals(estadoNormalizado)
+                && !ESTADO_RECHAZADO.equals(estadoNormalizado)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Estado inválido. Valores permitidos: Pendiente, Aceptado, Rechazado."
+            );
+        }
+
+        solicitud.setEstado(estadoNormalizado);
+        if (ESTADO_ACEPTADO.equals(estadoNormalizado)) {
+            String rol = (dto.getRol() != null && !dto.getRol().isBlank())
+                    ? dto.getRol().trim()
+                    : ROL_MIEMBRO;
+            solicitud.setRol(rol);
+            if (solicitud.getFechaUnion() == null) {
+                solicitud.setFechaUnion(Date.valueOf(LocalDate.now()));
+            }
+        } else {
+            solicitud.setRol(null);
+            solicitud.setFechaUnion(null);
+        }
+
+        return toOutputDTO(solicitudRepository.save(solicitud));
     }
 
     public void eliminar(Integer id) {

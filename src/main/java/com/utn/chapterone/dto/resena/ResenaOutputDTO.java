@@ -1,5 +1,10 @@
 package com.utn.chapterone.dto.resena;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.utn.chapterone.entities.Lectura;
+import com.utn.chapterone.entities.Resena;
+import com.utn.chapterone.entities.Usuario;
+
 import java.time.LocalDate;
 
 public class ResenaOutputDTO {
@@ -16,8 +21,44 @@ public class ResenaOutputDTO {
     private String nombreUsuario;
     private String apellidoUsuario;
     private String urlFotoPerfil;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean denunciada;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private String motivoDenuncia;
+
+    public static ResenaOutputDTO fromEntity(Resena resena, boolean incluirDatosModeracion) {
+        ResenaOutputDTO dto = new ResenaOutputDTO();
+        dto.setIdResena(resena.getIdResena());
+        dto.setContenido(resena.getContenido());
+        dto.setPuntaje(resena.getPuntaje());
+        dto.setFechaResena(resena.getFechaResena());
+        if (incluirDatosModeracion) {
+            dto.setDenunciada(Boolean.TRUE.equals(resena.getDenunciada()));
+            dto.setMotivoDenuncia(resena.getMotivoDenuncia());
+        } else {
+            dto.setDenunciada(null);
+            dto.setMotivoDenuncia(null);
+        }
+
+        Lectura lectura = resena.getLectura();
+        if (lectura != null) {
+            dto.setIdLectura(lectura.getIdLectura());
+            if (lectura.getLibro() != null) {
+                dto.setIdLibro(lectura.getLibro().getIdLibro());
+                dto.setTituloLibro(lectura.getLibro().getTitulo());
+            }
+            if (lectura.getUsuario() != null) {
+                Usuario u = lectura.getUsuario();
+                dto.setIdUsuario(u.getIdUsuario());
+                dto.setUsername(u.getUsername());
+                dto.setNombreUsuario(u.getNombre());
+                dto.setApellidoUsuario(u.getApellido());
+                dto.setUrlFotoPerfil(u.getUrlFotoPerfil());
+            }
+        }
+
+        return dto;
+    }
 
     public Integer getIdResena() {
         return idResena;
