@@ -41,28 +41,50 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.setCharacterEncoding("UTF-8");
-                    String path = request.getRequestURI() != null
-                            ? request.getRequestURI().replace("\"", "\\\"")
-                            : "";
-                    response.getWriter().write(
-                            "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Tu sesión expiró o no estás autenticado. Iniciá sesión nuevamente.\",\"path\":\""
-                                    + path
-                                    + "\"}"
-                    );
-                }))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding("UTF-8");
+                            String path = request.getRequestURI() != null
+                                    ? request.getRequestURI().replace("\"", "\\\"")
+                                    : "";
+                            response.getWriter().write(
+                                    "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Tu sesión expiró o no estás autenticado. Iniciá sesión nuevamente.\",\"path\":\""
+                                            + path
+                                            + "\"}"
+                            );
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding("UTF-8");
+                            String path = request.getRequestURI() != null
+                                    ? request.getRequestURI().replace("\"", "\\\"")
+                                    : "";
+                            response.getWriter().write(
+                                    "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"No tienes permisos suficientes para realizar esta acción.\",\"path\":\""
+                                            + path
+                                            + "\"}"
+                            );
+                        })
+                )
                 .authorizeHttpRequests(auth -> auth
                         // Nivel 1: Invitados y público general
                         .requestMatchers("/api/auth/**", "/images/**", "/uploads/**", "/error").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, catalogo).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/clubes").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/clubes/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/resenas/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/posteos").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/posteos/club/*", "/api/posteos/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/historiales").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/historiales/club/*", "/api/historiales/*").permitAll()
                         // Nivel 3: Modificación del catálogo restringida a Administradores
                         .requestMatchers(HttpMethod.POST, catalogo).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, catalogo).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, catalogo).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, catalogo).hasRole("ADMIN")
                         // Nivel 2: Cualquier otra petición requiere autenticación
                         .anyRequest().authenticated()

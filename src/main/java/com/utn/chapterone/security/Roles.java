@@ -12,10 +12,10 @@ public final class Roles {
     public static final String ROLE_ADMIN = "ROLE_ADMIN";
 
     public static String toAuthority(String rol) {
-        if (rol == null || rol.isBlank()) {
-            return ROLE_USER;
+        if (rol != null && ADMIN.equalsIgnoreCase(rol.trim())) {
+            return ROLE_ADMIN;
         }
-        return "ROLE_" + rol.trim().toUpperCase();
+        return ROLE_USER;
     }
 
     public static boolean esRolValido(String rol) {

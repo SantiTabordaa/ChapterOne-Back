@@ -209,4 +209,74 @@ class ResenaServiceTest {
 
         assertThrows(ResponseStatusException.class, () -> resenaService.crear(input));
     }
+
+    @Test
+    void testModerationFieldsHiddenForNonAdminAndVisibleForAdmin() {
+        Lectura lectura = new Lectura();
+        lectura.setIdLectura(90);
+        lectura.setUsuario(usuario);
+        lectura.setLibro(libro);
+
+        Resena resena = new Resena();
+        resena.setIdResena(25);
+        resena.setLectura(lectura);
+        resena.setPuntaje(4.0);
+        resena.setContenido("Texto");
+        resena.setDenunciada(true);
+        resena.setMotivoDenuncia("Spoiler grave");
+
+        when(resenaRepository.findById(25)).thenReturn(Optional.of(resena));
+
+        when(authz.isAdmin()).thenReturn(false);
+        ResenaOutputDTO paraLector = resenaService.obtenerPorId(25);
+        assertNull(paraLector.getDenunciada());
+        assertNull(paraLector.getMotivoDenuncia());
+
+        when(authz.isAdmin()).thenReturn(true);
+        ResenaOutputDTO paraAdmin = resenaService.obtenerPorId(25);
+        assertTrue(paraAdmin.getDenunciada());
+        assertEquals("Spoiler grave", paraAdmin.getMotivoDenuncia());
+    }
+
+    @Test
+    void testDenunciarResenaYaDenunciadaLanzaConflictSinSobrescribirMotivo() {
+        Lectura lectura = new Lectura();
+        lectura.setIdLectura(90);
+        lectura.setUsuario(usuario);
+        lectura.setLibro(libro);
+
+        Resena resena = new Resena();
+        resena.setIdResena(25);
+        resena.setLectura(lectura);
+        resena.setDenunciada(true);
+        resena.setMotivoDenuncia("Motivo original");
+
+        when(authz.currentUserId()).thenReturn(99);
+        when(resenaRepository.findById(25)).thenReturn(Optional.of(resena));
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> resenaService.denunciar(25, "Otro motivo")
+        );
+        assertEquals(409, ex.getStatusCode().value());
+        assertEquals("Motivo original", resena.getMotivoDenuncia());
+        verify(resenaRepository, never()).save(any());
+    }
+
+    @Test
+    void testCrearResenaSobreLecturaAjenaLanzaForbiddenInclusoParaAdmin() {
+        when(authz.currentUserId()).thenReturn(1);
+        when(authz.isLecturaOwner(90)).thenReturn(false);
+
+        ResenaInputDTO input = new ResenaInputDTO();
+        input.setIdLectura(90);
+        input.setPuntaje(5.0);
+        input.setContenido("Intento de admin");
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> resenaService.crear(input)
+        );
+        assertEquals(403, ex.getStatusCode().value());
+    }
 }

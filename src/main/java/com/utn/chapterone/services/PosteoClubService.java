@@ -63,6 +63,11 @@ public class PosteoClubService {
         Integer idClub = posteo.getClub() != null ? posteo.getClub().getIdClub() : null;
         if (idClub != null) {
             verificarPermisoLectura(idClub);
+        } else if (!authz.isAdmin()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No tienes permisos suficientes para ver este posteo."
+            );
         }
         return toDto(posteo);
     }
@@ -80,10 +85,10 @@ public class PosteoClubService {
     }
 
     private void verificarPermisoLectura(Integer idClub) {
-        if (!authz.isAdmin() && !authz.isClubMember(idClub)) {
+        if (!authz.canViewClubContent(idClub)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Solo los miembros pueden ver los posteos de este club."
+                    "Solo los miembros pueden ver los posteos de un club privado."
             );
         }
     }

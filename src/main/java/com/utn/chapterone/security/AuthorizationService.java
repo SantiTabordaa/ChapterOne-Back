@@ -3,6 +3,7 @@ package com.utn.chapterone.security;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.entities.Usuario;
 import com.utn.chapterone.repositories.*;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -42,9 +43,15 @@ public class AuthorizationService {
         return SecurityContextHolder.getContext().getAuthentication();
     }
 
+    private boolean isAuthenticatedUser(Authentication auth) {
+        return auth != null
+                && auth.isAuthenticated()
+                && !(auth instanceof AnonymousAuthenticationToken);
+    }
+
     public Integer currentUserId() {
         Authentication auth = getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
+        if (!isAuthenticatedUser(auth)) {
             return null;
         }
 
@@ -65,12 +72,12 @@ public class AuthorizationService {
 
     public String currentUsername() {
         Authentication auth = getAuthentication();
-        return (auth != null && auth.isAuthenticated()) ? auth.getName() : null;
+        return isAuthenticatedUser(auth) ? auth.getName() : null;
     }
 
     public boolean isAdmin() {
         Authentication auth = getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
+        if (!isAuthenticatedUser(auth)) {
             return false;
         }
         return auth.getAuthorities().stream()
@@ -87,6 +94,11 @@ public class AuthorizationService {
     public boolean ownsLectura(Integer lecturaId) {
         if (lecturaId == null) return false;
         if (isAdmin()) return true;
+        return isLecturaOwner(lecturaId);
+    }
+
+    public boolean isLecturaOwner(Integer lecturaId) {
+        if (lecturaId == null) return false;
         Integer uid = currentUserId();
         if (uid == null) return false;
 
@@ -98,6 +110,11 @@ public class AuthorizationService {
     public boolean ownsResena(Integer resenaId) {
         if (resenaId == null) return false;
         if (isAdmin()) return true;
+        return isResenaAuthor(resenaId);
+    }
+
+    public boolean isResenaAuthor(Integer resenaId) {
+        if (resenaId == null) return false;
         Integer uid = currentUserId();
         if (uid == null) return false;
 
@@ -186,6 +203,17 @@ public class AuthorizationService {
                 && Objects.equals(club.getAdmin().getIdUsuario(), uid);
     }
 
+    public boolean canViewSolicitud(Integer solicitudId) {
+        if (solicitudId == null) return false;
+        if (isAdmin()) return true;
+        Integer uid = currentUserId();
+        if (uid == null) return false;
+
+        return solicitudRepository.findById(solicitudId)
+                .map(s -> (s.getUsuario() != null && Objects.equals(s.getUsuario().getIdUsuario(), uid))
+                        || esAdminDeClub(s.getClub(), uid))
+                .orElse(false);
+    }
     public boolean canManageSolicitud(Integer solicitudId) {
         if (solicitudId == null) return false;
         Integer uid = currentUserId();

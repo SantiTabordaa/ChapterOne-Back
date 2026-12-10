@@ -48,7 +48,7 @@ public class ResenaController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@authz.ownsResena(#id)")
+    @PreAuthorize("@authz.isResenaAuthor(#id)")
     public ResponseEntity<ResenaOutputDTO> actualizar(@PathVariable Integer id, @RequestBody ResenaInputDTO dto) {
         return ResponseEntity.ok(resenaService.actualizar(id, dto));
     }

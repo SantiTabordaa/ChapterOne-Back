@@ -43,6 +43,10 @@ class UsuarioSecurityTest {
         usuario.setRol(Roles.USER);
         assertEquals(Roles.USER, usuario.getRol());
         assertFalse(usuario.isAdmin());
+
+        usuario.setRol(null);
+        assertEquals(Roles.USER, usuario.getRol());
+        assertFalse(usuario.isAdmin());
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.utn.chapterone.services;
 
 import com.utn.chapterone.dto.lectura.LecturaInputDTO;
 import com.utn.chapterone.dto.lectura.LecturaOutputDTO;
+import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 import com.utn.chapterone.entities.Lectura;
 import com.utn.chapterone.entities.Libro;
 import com.utn.chapterone.entities.Usuario;
@@ -210,7 +211,9 @@ public class LecturaService {
         dto.setEstado(lectura.getEstado());
         dto.setFechaIni(lectura.getFechaIni());
         dto.setFechaFin(lectura.getFechaFin());
-        dto.setResena(lectura.getResena());
+        dto.setResena(lectura.getResena() != null
+                ? ResenaOutputDTO.fromEntity(lectura.getResena(), authz.isAdmin())
+                : null);
         return dto;
     }
 }

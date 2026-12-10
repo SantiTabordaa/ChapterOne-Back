@@ -9,6 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -209,5 +211,72 @@ class AuthorizationServiceTest {
         authenticateUser(1, "adminGlobal", Roles.ADMIN);
         assertFalse(authz.isClubMember(10));
         assertTrue(authz.canViewClubContent(10));
+    }
+
+    @Test
+    void testAnonymousAuthenticationIsRejectedWithoutQueryingDatabase() {
+        var anon = new AnonymousAuthenticationToken(
+                "key",
+                "anonymousUser",
+                List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))
+        );
+        SecurityContextHolder.getContext().setAuthentication(anon);
+
+        assertNull(authz.currentUserId());
+        assertNull(authz.currentUsername());
+        assertFalse(authz.isAdmin());
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void testCanViewSolicitudAndStrictAuthorChecks() {
+        Usuario solicitante = new Usuario();
+        solicitante.setIdUsuario(10);
+        Usuario adminClub = new Usuario();
+        adminClub.setIdUsuario(20);
+
+        Club club = new Club();
+        club.setIdClub(5);
+        club.setAdmin(adminClub);
+
+        Solicitud solicitud = new Solicitud();
+        solicitud.setIdSolicitud(77);
+        solicitud.setUsuario(solicitante);
+        solicitud.setClub(club);
+        when(solicitudRepository.findById(77)).thenReturn(Optional.of(solicitud));
+
+        // Solicitante, admin del club y admin global pueden ver la solicitud; un tercero no
+        authenticateUser(10, "solicitante", Roles.USER);
+        assertTrue(authz.canViewSolicitud(77));
+
+        authenticateUser(20, "adminClub", Roles.USER);
+        assertTrue(authz.canViewSolicitud(77));
+
+        authenticateUser(1, "adminGlobal", Roles.ADMIN);
+        assertTrue(authz.canViewSolicitud(77));
+
+        authenticateUser(99, "tercero", Roles.USER);
+        assertFalse(authz.canViewSolicitud(77));
+
+        // isResenaAuthor y isLecturaOwner no hacen bypass para admin global
+        Lectura lectura = new Lectura();
+        lectura.setIdLectura(40);
+        lectura.setUsuario(solicitante);
+        Resena resena = new Resena();
+        resena.setIdResena(41);
+        resena.setLectura(lectura);
+
+        when(lecturaRepository.findById(40)).thenReturn(Optional.of(lectura));
+        when(resenaRepository.findById(41)).thenReturn(Optional.of(resena));
+
+        authenticateUser(1, "adminGlobal", Roles.ADMIN);
+        assertTrue(authz.ownsLectura(40));
+        assertFalse(authz.isLecturaOwner(40));
+        assertTrue(authz.ownsResena(41));
+        assertFalse(authz.isResenaAuthor(41));
+
+        authenticateUser(10, "solicitante", Roles.USER);
+        assertTrue(authz.isLecturaOwner(40));
+        assertTrue(authz.isResenaAuthor(41));
     }
 }

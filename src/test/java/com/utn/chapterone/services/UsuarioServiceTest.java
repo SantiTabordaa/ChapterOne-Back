@@ -148,6 +148,10 @@ class UsuarioServiceTest {
         when(usuarioRepository.findById(2)).thenReturn(Optional.of(target));
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        UsuarioUpdateDTO invalidRole = new UsuarioUpdateDTO();
+        invalidRole.setRol("moderator");
+        assertThrows(BadRequestException.class, () -> usuarioService.actualizar(2, invalidRole, true));
+
         UsuarioUpdateDTO promote = new UsuarioUpdateDTO();
         promote.setRol(Roles.ADMIN);
         Usuario updated = usuarioService.actualizar(2, promote, true);
