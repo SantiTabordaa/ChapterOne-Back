@@ -1,20 +1,11 @@
 package com.utn.chapterone.controllers;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,8 +26,6 @@ import com.utn.chapterone.services.PasswordResetService;
 import com.utn.chapterone.services.UsuarioService;
 import jakarta.validation.Valid;
 
-
-
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -45,8 +34,6 @@ public class AuthController {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetService passwordResetService;
-    private final String UPLOAD_DIR = Paths.get(System.getProperty("user.home"), "uploads", "profileImage").toString();
-    private final String GET_AVATAR_URL = "http://localhost:8080/images/profile/";
 
     public AuthController(
             UsuarioService usuarioService,
@@ -69,55 +56,26 @@ public class AuthController {
         @RequestParam("username") String username,
         @RequestParam("password") String password
     ) {
-        if (!password.matches("^(?=.*[a-z])(?=.*[A-Z]).{8,}$")) {
+        if (password == null || !password.matches("^(?=.*[a-z])(?=.*[A-Z]).{8,}$")) {
             throw new BadRequestException("La contraseña no cumple con los requisitos mínimos de seguridad.");
         }
-        try {
-            Path rutaCompleta = null;
-            String rutaDB = null;
-            Map<String, Object> response = new HashMap<>();
 
-            if (file != null && !file.isEmpty()) {
-                // GUARDADO DEL ARCHIVO:
-                // limpiar archivo viejo (evitar ataques pathTraversal)
-                String originalFilename = StringUtils.cleanPath(Objects.requireNonNull(file.getOriginalFilename()));
-                // renombramiento del archivo para evitar duplicados
-                String extension = originalFilename.substring(originalFilename.lastIndexOf("."));
-                String fileName = username + "_profile" + extension;
+        String rutaInicial = (file != null && !file.isEmpty()) ? null : "noPhotoSelected";
+        RegisterRequest registerRequest = new RegisterRequest(nombre, apellido, email, username, password, rutaInicial);
+        Usuario nuevoUsuario = usuarioService.register(registerRequest, file);
+        String token = jwtService.generateToken(nuevoUsuario);
 
-                Path rutaDirectorio = Paths.get(UPLOAD_DIR);
-                rutaCompleta = rutaDirectorio.resolve(fileName);
-                rutaDB = GET_AVATAR_URL + fileName;
-
-                if (!Files.exists(rutaDirectorio)) {
-                    Files.createDirectories(rutaDirectorio);
-                }
-
-                // guardado en disco
-                Files.copy(file.getInputStream(), rutaCompleta, StandardCopyOption.REPLACE_EXISTING);
-                response.put("status", "success");
-                response.put("usuario", username);
-                response.put("archivoRecibido", originalFilename);
-                response.put("nombreFinalArchivo", fileName);
-            } else {
-                response.put("archivoRecibido", "null");
-                rutaDB = "noPhotoSelected";
-            }
-            // Creacion de la RegisterRequest
-            RegisterRequest registerRequest = new RegisterRequest(nombre, apellido, email, username, password, rutaDB);
-            // guardado en persistencia
-            Usuario nuevoUsuario = usuarioService.register(registerRequest);
-            String token = jwtService.generateToken(nuevoUsuario);
-
-            response.put("status", "success");
-            response.put("token", token);
-            response.put("tokenType", "Bearer");
-            response.put("expiresInMs", jwtService.getExpirationMs());
-
-            return ResponseEntity.ok(response);
-        } catch (IOException e) {
-            throw new BadRequestException("Error al guardar imagen: " + e.getMessage());
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "success");
+        response.put("usuario", nuevoUsuario.getUsername());
+        response.put("token", token);
+        response.put("tokenType", "Bearer");
+        response.put("expiresInMs", jwtService.getExpirationMs());
+        if (nuevoUsuario.getUrlFotoPerfil() != null) {
+            response.put("urlFotoPerfil", nuevoUsuario.getUrlFotoPerfil());
         }
+
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/login")

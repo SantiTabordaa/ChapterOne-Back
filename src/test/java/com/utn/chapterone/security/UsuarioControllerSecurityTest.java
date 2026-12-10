@@ -161,7 +161,7 @@ class UsuarioControllerSecurityTest {
         mockMvc.perform(put("/api/usuarios/2")
                         .with(asUser(1, "admin", Roles.ADMIN))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rol\":\"moderator\"}"))
+                        .content("{\"rol\":\"admin\"}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(delete("/api/usuarios/2").with(asUser(1, "admin", Roles.ADMIN)))

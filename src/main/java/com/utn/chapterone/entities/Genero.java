@@ -49,7 +49,8 @@ public class Genero {
 		this.libros = libros;
 	}
 	
-	public Genero(int idGenero, String nombreGen) {
+	public Genero(Integer idGenero, String nombreGen) {
+		this.idGenero = idGenero;
 		this.nombreGen = nombreGen;
 	}
 	

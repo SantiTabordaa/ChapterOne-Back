@@ -1,7 +1,7 @@
 package com.utn.chapterone.dto.lectura;
 
 import com.utn.chapterone.dto.Libro.LibroOutputDTO;
-import com.utn.chapterone.entities.Resena;
+import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 
 import java.util.Date;
 
@@ -14,7 +14,7 @@ public class LecturaOutputDTO {
     private String estado;
     private Date fechaIni;
     private Date fechaFin;
-    private Resena resena;
+    private ResenaOutputDTO resena;
 
     public Integer getIdLectura() {
         return idLectura;
@@ -72,11 +72,11 @@ public class LecturaOutputDTO {
         this.fechaFin = fechaFin;
     }
 
-    public Resena getResena() {
+    public ResenaOutputDTO getResena() {
         return resena;
     }
 
-    public void setResena(Resena resena) {
+    public void setResena(ResenaOutputDTO resena) {
         this.resena = resena;
     }
 }

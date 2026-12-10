@@ -23,8 +23,9 @@ public class ClubController {
     }
 
     @GetMapping
-    public List<Club> obtenerTodos() {
-        return clubService.obtenerTodos();
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<ClubListadoDTO> obtenerTodos() {
+        return clubService.obtenerTodosListado();
     }
 
     @GetMapping("/listado")

@@ -22,7 +22,7 @@ public class Usuario {
 	private String urlFotoPerfil;
 
 	@Column(nullable=false, length = 20)
-	private String rol = Roles.USER; // "user", "admin", "moderator"
+	private String rol = Roles.USER; // "user", "admin"
 
 	@Column(nullable=false , unique = true)
 	private String username;
@@ -59,10 +59,6 @@ public class Usuario {
 	@JsonIgnore
 	public boolean isAdmin() {
 		return Roles.ADMIN.equalsIgnoreCase(this.rol);
-	}
-	@JsonIgnore
-	public boolean isModerator() {
-		return Roles.MODERATOR.equalsIgnoreCase(this.rol);
 	}
 	public Integer getIdUsuario() {
 		return idUsuario;

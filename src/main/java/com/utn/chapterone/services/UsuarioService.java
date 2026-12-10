@@ -76,36 +76,69 @@ public class UsuarioService {
         return usuarioRepository.findByUsername(username);
     }
 
+    @Transactional
     public Usuario register(RegisterRequest registerRequest) {
+        return register(registerRequest, null);
+    }
+
+    @Transactional
+    public Usuario register(RegisterRequest registerRequest, MultipartFile profileImage) {
         if (!validarCampos(registerRequest)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Faltan campos requeridos.");
         }
 
-        if (existeUsuario(registerRequest.getUsername())) {
+        String nombre = registerRequest.getNombre().trim();
+        String apellido = registerRequest.getApellido().trim();
+        String email = registerRequest.getEmail().trim();
+        String username = registerRequest.getUsername().trim();
+
+        if (!registerRequest.getPassword().matches(PASSWORD_REGEX)) {
+            throw new BadRequestException("La contraseña no cumple con los requisitos mínimos de seguridad.");
+        }
+
+        if (existeUsuario(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario ya existe.");
         }
-        if (existeEmail(registerRequest.getEmail())) {
+        if (existeEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado.");
         }
 
         Usuario usuario = new Usuario();
-        usuario.setNombre(registerRequest.getNombre());
-        usuario.setApellido(registerRequest.getApellido());
-        usuario.setEmail(registerRequest.getEmail());
-        usuario.setUsername(registerRequest.getUsername());
+        usuario.setNombre(nombre);
+        usuario.setApellido(apellido);
+        usuario.setEmail(email);
+        usuario.setUsername(username);
         usuario.setRol(Roles.USER); // Por defecto rol de usuario estándar
-        usuario.setUrlFotoPerfil(registerRequest.getUrlFotoPerfil());
+        usuario.setUrlFotoPerfil(
+                (profileImage == null || profileImage.isEmpty())
+                        ? registerRequest.getUrlFotoPerfil()
+                        : null
+        );
         usuario.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
 
-        return usuarioRepository.save(usuario);
+        Usuario guardado = usuarioRepository.save(usuario);
+
+        if (profileImage != null && !profileImage.isEmpty()) {
+            String newUrl = imageStorageService.saveImage(
+                    ImageStorageService.ENTITY_USUARIOS,
+                    guardado.getIdUsuario(),
+                    profileImage
+            );
+            guardado.setUrlFotoPerfil(newUrl);
+            guardado = usuarioRepository.save(guardado);
+            imageStorageService.scheduleCleanupAfterReplace(null, newUrl);
+        }
+
+        return guardado;
     }
 
     private Boolean validarCampos(RegisterRequest peticion) {
-        return peticion.getApellido() != null &&
-                peticion.getNombre() != null &&
-                peticion.getEmail() != null &&
-                peticion.getUsername() != null &&
-                peticion.getPassword() != null;
+        return peticion != null &&
+                peticion.getApellido() != null && !peticion.getApellido().isBlank() &&
+                peticion.getNombre() != null && !peticion.getNombre().isBlank() &&
+                peticion.getEmail() != null && !peticion.getEmail().isBlank() &&
+                peticion.getUsername() != null && !peticion.getUsername().isBlank() &&
+                peticion.getPassword() != null && !peticion.getPassword().isBlank();
     }
 
     @Transactional
@@ -155,7 +188,7 @@ public class UsuarioService {
         if (dto.getRol() != null && !dto.getRol().isBlank()) {
             if (callerIsAdmin) {
                 if (!Roles.esRolValido(dto.getRol())) {
-                    throw new BadRequestException("Rol inválido. Valores permitidos: user, moderator, admin.");
+                    throw new BadRequestException("Rol inválido. Valores permitidos: user, admin.");
                 }
                 String nuevoRol = dto.getRol().trim().toLowerCase();
                 if (usuario.isAdmin() && !Roles.ADMIN.equals(nuevoRol)
