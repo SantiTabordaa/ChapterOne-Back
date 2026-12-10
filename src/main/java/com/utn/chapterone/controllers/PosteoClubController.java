@@ -4,6 +4,7 @@ import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubDTO;
 import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubInputDTO;
 import com.utn.chapterone.entities.PosteoClub;
 import com.utn.chapterone.services.PosteoClubService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,18 +34,18 @@ public class PosteoClubController {
     }
 
     @GetMapping("/{id}")
-    public PosteoClub obtenerPorId(@PathVariable Integer id) {
-        return posteoClubService.obtenerPorId(id);
+    public PosteoClubDTO obtenerPorId(@PathVariable Integer id) {
+        return posteoClubService.obtenerPorIdDto(id);
     }
 
     @PostMapping
-    public ResponseEntity<PosteoClubDTO> crear(@RequestBody PosteoClubInputDTO dto) {
+    public ResponseEntity<PosteoClubDTO> crear(@Valid @RequestBody PosteoClubInputDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(posteoClubService.crear(dto));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@authz.canEditPosteo(#id)")
-    public PosteoClubDTO actualizar(@PathVariable Integer id, @RequestBody PosteoClubInputDTO dto) {
+    public PosteoClubDTO actualizar(@PathVariable Integer id, @Valid @RequestBody PosteoClubInputDTO dto) {
         return posteoClubService.actualizar(id, dto);
     }
 

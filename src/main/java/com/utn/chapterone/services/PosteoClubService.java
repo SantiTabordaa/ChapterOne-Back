@@ -52,6 +52,19 @@ public class PosteoClubService {
     }
 
     @Transactional(readOnly = true)
+    public PosteoClubDTO obtenerPorIdDto(Integer id) {
+        PosteoClub posteo = obtenerPorId(id);
+        Integer idClub = posteo.getClub() != null ? posteo.getClub().getIdClub() : null;
+        if (idClub != null && !authz.isAdmin() && !authz.isClubMember(idClub)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo los miembros pueden ver los posteos de este club."
+            );
+        }
+        return toDto(posteo);
+    }
+
+    @Transactional(readOnly = true)
     public List<PosteoClubDTO> obtenerPorClub(Integer idClub) {
         clubRepository.findById(idClub)
                 .orElseThrow(() -> new ResourceNotFoundException("Club no encontrado"));
@@ -111,6 +124,7 @@ public class PosteoClubService {
         String contenido = validarContenido(dto.getContenido());
         PosteoClub posteo = obtenerPorId(id);
         posteo.setContenido(contenido);
+        posteo.setFechaModificado(LocalDateTime.now());
 
         PosteoClub guardado = posteoClubRepository.save(posteo);
         return toDto(guardado);
@@ -140,6 +154,7 @@ public class PosteoClubService {
                 posteo.getIdPosteo(),
                 posteo.getContenido(),
                 posteo.getFechaHoraCreacion(),
+                posteo.getFechaModificado(),
                 posteo.getUsuario() != null ? new UsuarioResumenDTO(posteo.getUsuario()) : null
         );
     }

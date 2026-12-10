@@ -9,6 +9,7 @@ public class PosteoClubDTO {
     private Integer idPosteo;
     private String contenido;
     private LocalDateTime fechaHoraCreacion;
+    private LocalDateTime fechaModificado;
     private UsuarioResumenDTO usuario;
 
     public PosteoClubDTO() {
@@ -20,9 +21,20 @@ public class PosteoClubDTO {
             LocalDateTime fechaHoraCreacion,
             UsuarioResumenDTO usuario
     ) {
+        this(idPosteo, contenido, fechaHoraCreacion, null, usuario);
+    }
+
+    public PosteoClubDTO(
+            Integer idPosteo,
+            String contenido,
+            LocalDateTime fechaHoraCreacion,
+            LocalDateTime fechaModificado,
+            UsuarioResumenDTO usuario
+    ) {
         this.idPosteo = idPosteo;
         this.contenido = contenido;
         this.fechaHoraCreacion = fechaHoraCreacion;
+        this.fechaModificado = fechaModificado;
         this.usuario = usuario;
     }
 
@@ -48,6 +60,14 @@ public class PosteoClubDTO {
 
     public void setFechaHoraCreacion(LocalDateTime fechaHoraCreacion) {
         this.fechaHoraCreacion = fechaHoraCreacion;
+    }
+
+    public LocalDateTime getFechaModificado() {
+        return fechaModificado;
+    }
+
+    public void setFechaModificado(LocalDateTime fechaModificado) {
+        this.fechaModificado = fechaModificado;
     }
 
     public UsuarioResumenDTO getUsuario() {

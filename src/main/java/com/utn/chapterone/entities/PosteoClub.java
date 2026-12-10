@@ -18,6 +18,8 @@ public class PosteoClub {
     @Column(nullable = false)
     private LocalDateTime fechaHoraCreacion;
 
+    private LocalDateTime fechaModificado;
+
     @ManyToOne
     @JoinColumn(name = "id_usuario")
     private Usuario usuario;
@@ -59,6 +61,14 @@ public class PosteoClub {
 
     public void setFechaHoraCreacion(LocalDateTime fechaHoraCreacion) {
         this.fechaHoraCreacion = fechaHoraCreacion;
+    }
+
+    public LocalDateTime getFechaModificado() {
+        return fechaModificado;
+    }
+
+    public void setFechaModificado(LocalDateTime fechaModificado) {
+        this.fechaModificado = fechaModificado;
     }
 
     public Usuario getUsuario() {

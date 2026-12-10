@@ -10,6 +10,9 @@ import com.utn.chapterone.repositories.ClubRepository;
 import com.utn.chapterone.repositories.PosteoClubRepository;
 import com.utn.chapterone.repositories.UsuarioRepository;
 import com.utn.chapterone.security.AuthorizationService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -73,6 +77,7 @@ class PosteoClubServiceTest {
         assertEquals(42, dto.getIdPosteo());
         assertEquals("¡Gran capítulo 3!", dto.getContenido());
         assertNotNull(dto.getFechaHoraCreacion());
+        assertNull(dto.getFechaModificado());
         assertNotNull(dto.getUsuario());
         assertEquals("mateo.lector", dto.getUsuario().getUsername());
 
@@ -142,6 +147,7 @@ class PosteoClubServiceTest {
 
         assertEquals(42, dto.getIdPosteo());
         assertEquals("Texto editado", dto.getContenido());
+        assertNotNull(dto.getFechaModificado());
         assertEquals("mateo.lector", dto.getUsuario().getUsername());
 
         String json = new ObjectMapper().writeValueAsString(dto);
@@ -159,5 +165,22 @@ class PosteoClubServiceTest {
         );
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(posteoClubRepository, never()).save(any());
+    }
+
+    @Test
+    void inputDtoValidaContenidoObligatorioYMaximo500Caracteres() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        Set<ConstraintViolation<PosteoClubInputDTO>> vacio =
+                validator.validate(new PosteoClubInputDTO(1, "   "));
+        assertFalse(vacio.isEmpty());
+
+        Set<ConstraintViolation<PosteoClubInputDTO>> excedido =
+                validator.validate(new PosteoClubInputDTO(1, "x".repeat(501)));
+        assertFalse(excedido.isEmpty());
+
+        Set<ConstraintViolation<PosteoClubInputDTO>> valido =
+                validator.validate(new PosteoClubInputDTO(null, "Posteo válido"));
+        assertTrue(valido.isEmpty());
     }
 }
