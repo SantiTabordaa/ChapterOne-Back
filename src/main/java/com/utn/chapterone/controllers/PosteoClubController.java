@@ -2,7 +2,6 @@ package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubDTO;
 import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubInputDTO;
-import com.utn.chapterone.entities.PosteoClub;
 import com.utn.chapterone.services.PosteoClubService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -24,7 +23,7 @@ public class PosteoClubController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<PosteoClub> obtenerTodos() {
+    public List<PosteoClubDTO> obtenerTodos() {
         return posteoClubService.obtenerTodos();
     }
 

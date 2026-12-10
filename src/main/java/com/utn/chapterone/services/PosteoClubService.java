@@ -42,8 +42,11 @@ public class PosteoClubService {
         this.authz = authz;
     }
 
-    public List<PosteoClub> obtenerTodos() {
-        return posteoClubRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<PosteoClubDTO> obtenerTodos() {
+        return posteoClubRepository.findAll().stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
     }
 
     public PosteoClub obtenerPorId(Integer id) {
@@ -55,11 +58,8 @@ public class PosteoClubService {
     public PosteoClubDTO obtenerPorIdDto(Integer id) {
         PosteoClub posteo = obtenerPorId(id);
         Integer idClub = posteo.getClub() != null ? posteo.getClub().getIdClub() : null;
-        if (idClub != null && !authz.isAdmin() && !authz.isClubMember(idClub)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Solo los miembros pueden ver los posteos de este club."
-            );
+        if (idClub != null) {
+            verificarPermisoLectura(idClub);
         }
         return toDto(posteo);
     }
@@ -69,16 +69,20 @@ public class PosteoClubService {
         clubRepository.findById(idClub)
                 .orElseThrow(() -> new ResourceNotFoundException("Club no encontrado"));
 
+        verificarPermisoLectura(idClub);
+
+        return posteoClubRepository.findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(idClub).stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
+    }
+
+    private void verificarPermisoLectura(Integer idClub) {
         if (!authz.isAdmin() && !authz.isClubMember(idClub)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Solo los miembros pueden ver los posteos de este club."
             );
         }
-
-        return posteoClubRepository.findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(idClub).stream()
-                .map(this::toDto)
-                .collect(Collectors.toList());
     }
 
     @Transactional
