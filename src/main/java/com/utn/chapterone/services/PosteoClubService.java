@@ -29,17 +29,20 @@ public class PosteoClubService {
     private final UsuarioRepository usuarioRepository;
     private final ClubRepository clubRepository;
     private final AuthorizationService authz;
+    private final ClubNotificationService clubNotificationService;
 
     public PosteoClubService(
             PosteoClubRepository posteoClubRepository,
             UsuarioRepository usuarioRepository,
             ClubRepository clubRepository,
-            AuthorizationService authz
+            AuthorizationService authz,
+            ClubNotificationService clubNotificationService
     ) {
         this.posteoClubRepository = posteoClubRepository;
         this.usuarioRepository = usuarioRepository;
         this.clubRepository = clubRepository;
         this.authz = authz;
+        this.clubNotificationService = clubNotificationService;
     }
 
     public List<PosteoClub> obtenerTodos() {
@@ -100,6 +103,7 @@ public class PosteoClubService {
         posteo.setFechaHoraCreacion(LocalDateTime.now());
 
         PosteoClub guardado = posteoClubRepository.save(posteo);
+        clubNotificationService.notificarNuevoPosteo(club, usuario, guardado);
         return toDto(guardado);
     }
 

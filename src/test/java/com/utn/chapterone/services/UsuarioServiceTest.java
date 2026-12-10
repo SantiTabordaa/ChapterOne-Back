@@ -195,6 +195,7 @@ class UsuarioServiceTest {
         verify(lecturaRepository).flush();
         verify(usuarioRepository).deletePosteosByUsuarioId(4);
         verify(usuarioRepository).deleteSolicitudesByUsuarioId(4);
+        verify(usuarioRepository).deletePasswordResetTokensByUsuarioId(4);
         verify(usuarioRepository).deleteById(4);
         verify(usuarioRepository).flush();
         verify(imageStorageService).scheduleDeleteAfterCommit("/uploads/usuarios/usuario-1-old.jpg");

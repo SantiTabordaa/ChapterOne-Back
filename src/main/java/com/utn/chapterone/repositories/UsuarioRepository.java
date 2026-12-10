@@ -25,4 +25,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM Solicitud s WHERE s.usuario.idUsuario = :idUsuario")
     void deleteSolicitudesByUsuarioId(@Param("idUsuario") Integer idUsuario);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM PasswordResetToken t WHERE t.usuario.idUsuario = :idUsuario")
+    void deletePasswordResetTokensByUsuarioId(@Param("idUsuario") Integer idUsuario);
 }

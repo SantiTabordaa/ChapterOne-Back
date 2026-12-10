@@ -2,6 +2,8 @@ package com.utn.chapterone.services;
 
 import org.springframework.web.util.HtmlUtils;
 
+import java.nio.charset.StandardCharsets;
+
 public final class EmailTemplates {
 
     public record EmailContent(String subject, String plainText, String html) {
@@ -10,13 +12,17 @@ public final class EmailTemplates {
     private EmailTemplates() {
     }
 
+    private static String escapeHtml(String value) {
+        return HtmlUtils.htmlEscape(value == null ? "" : value, StandardCharsets.UTF_8.name());
+    }
+
     public static EmailContent buildPasswordResetEmail(
             String displayName,
             String resetUrl,
             long expirationMinutes
     ) {
-        String safeName = HtmlUtils.htmlEscape(displayName == null || displayName.isBlank() ? "lector" : displayName);
-        String safeUrl = HtmlUtils.htmlEscape(resetUrl);
+        String safeName = escapeHtml(displayName == null || displayName.isBlank() ? "lector" : displayName);
+        String safeUrl = escapeHtml(resetUrl);
 
         String subject = "Restablecé tu contraseña — Chapter One";
 
@@ -75,6 +81,96 @@ public final class EmailTemplates {
         return new EmailContent(subject, plainText, html);
     }
 
+    public static EmailContent buildNewClubPostEmail(
+            String recipientDisplayName,
+            String clubName,
+            String authorDisplayName,
+            String authorUsername,
+            String postContent,
+            String clubUrl
+    ) {
+        String cleanRecipient = recipientDisplayName == null || recipientDisplayName.isBlank()
+                ? "lector"
+                : recipientDisplayName.trim();
+        String cleanClub = clubName == null || clubName.isBlank() ? "tu club" : clubName.trim();
+        String cleanAuthor = authorDisplayName == null || authorDisplayName.isBlank()
+                ? (authorUsername == null || authorUsername.isBlank() ? "Un miembro" : authorUsername.trim())
+                : authorDisplayName.trim();
+        String cleanHandle = authorUsername == null || authorUsername.isBlank()
+                ? ""
+                : " (@" + authorUsername.trim() + ")";
+        String cleanContent = postContent == null ? "" : postContent.trim();
+
+        String safeRecipient = escapeHtml(cleanRecipient);
+        String safeClub = escapeHtml(cleanClub);
+        String safeAuthor = escapeHtml(cleanAuthor);
+        String safeHandle = escapeHtml(cleanHandle);
+        String safeContent = escapeHtml(cleanContent).replace("\r\n", "\n").replace("\n", "<br/>");
+        String safeUrl = escapeHtml(clubUrl);
+
+        String subject = "Nuevo posteo en " + cleanClub + " — Chapter One";
+
+        String plainText = "Hola " + cleanRecipient + ",\n\n"
+                + cleanAuthor + cleanHandle + " publicó un nuevo posteo en el club \"" + cleanClub + "\":\n\n"
+                + "\"" + cleanContent + "\"\n\n"
+                + "Entrá al club para leer y participar en la conversación:\n"
+                + clubUrl + "\n\n"
+                + "— Equipo de Chapter One";
+
+        String bodyHtml = """
+                <p style="margin:0 0 16px 0;font-size:16px;line-height:1.65;color:#1f1b16;">
+                  Hola <strong>%s</strong>,
+                </p>
+                <p style="margin:0 0 20px 0;font-size:15px;line-height:1.7;color:#5e544b;">
+                  <strong style="color:#1f1b16;">%s</strong><span style="color:#8b3f1f;">%s</span> publicó un nuevo
+                  mensaje en el club <strong style="color:#1f1b16;">%s</strong>:
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%%"
+                       style="margin:0 0 24px 0;background-color:#f4efe6;border:1px solid #e8dfd2;border-left:4px solid #c7693c;border-radius:10px;">
+                  <tr>
+                    <td style="padding:16px 20px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.65;color:#1f1b16;">
+                      %s
+                    </td>
+                  </tr>
+                </table>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%%" style="margin:0 0 24px 0;">
+                  <tr>
+                    <td align="center">
+                      <a href="%s"
+                         style="display:inline-block;background-color:#c7693c;color:#fff8ed;text-decoration:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:14px 32px;border-radius:10px;">
+                        Ver posteo en el club
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 8px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5e544b;">
+                  Si el botón no funciona, abrí este enlace en tu navegador:
+                </p>
+                <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.5;word-break:break-all;">
+                  <a href="%s" style="color:#8b3f1f;text-decoration:underline;">%s</a>
+                </p>
+                """.formatted(
+                safeRecipient,
+                safeAuthor,
+                safeHandle,
+                safeClub,
+                safeContent,
+                safeUrl,
+                safeUrl,
+                safeUrl
+        );
+
+        String html = wrapInLayout(
+                cleanAuthor + " publicó en " + cleanClub + ": " + cleanContent,
+                "Actividad en tu club",
+                "Nuevo posteo en " + cleanClub,
+                bodyHtml,
+                "Recibiste este correo porque sos miembro del club \"" + cleanClub + "\" en Chapter One."
+        );
+
+        return new EmailContent(subject, plainText, html);
+    }
+
     public static String wrapInLayout(
             String preheader,
             String eyebrow,
@@ -82,10 +178,10 @@ public final class EmailTemplates {
             String contentHtml,
             String footerNote
     ) {
-        String safePreheader = HtmlUtils.htmlEscape(preheader == null ? "" : preheader);
-        String safeEyebrow = HtmlUtils.htmlEscape(eyebrow == null ? "" : eyebrow);
-        String safeHeading = HtmlUtils.htmlEscape(heading == null ? "" : heading);
-        String safeFooter = HtmlUtils.htmlEscape(footerNote == null ? "" : footerNote);
+        String safePreheader = escapeHtml(preheader);
+        String safeEyebrow = escapeHtml(eyebrow);
+        String safeHeading = escapeHtml(heading);
+        String safeFooter = escapeHtml(footerNote);
 
         return """
                 <!DOCTYPE html>
