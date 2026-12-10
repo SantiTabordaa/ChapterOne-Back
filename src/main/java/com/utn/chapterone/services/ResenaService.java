@@ -222,13 +222,17 @@ public class ResenaService {
     }
 
     public ResenaOutputDTO toOutputDTO(Resena resena) {
+        return toOutputDTO(resena, true);
+    }
+
+    public ResenaOutputDTO toOutputDTO(Resena resena, boolean incluirMotivoDenuncia) {
         ResenaOutputDTO dto = new ResenaOutputDTO();
         dto.setIdResena(resena.getIdResena());
         dto.setContenido(resena.getContenido());
         dto.setPuntaje(resena.getPuntaje());
         dto.setFechaResena(resena.getFechaResena());
         dto.setDenunciada(Boolean.TRUE.equals(resena.getDenunciada()));
-        dto.setMotivoDenuncia(resena.getMotivoDenuncia());
+        dto.setMotivoDenuncia(incluirMotivoDenuncia ? resena.getMotivoDenuncia() : null);
 
         Lectura lectura = resena.getLectura();
         if (lectura != null) {

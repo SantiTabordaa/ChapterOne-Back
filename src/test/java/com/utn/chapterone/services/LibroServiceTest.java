@@ -1,10 +1,13 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.Libro.LibroInputDTO;
 import com.utn.chapterone.dto.Libro.LibroOutputDTO;
+import com.utn.chapterone.entities.Autor;
 import com.utn.chapterone.entities.Genero;
 import com.utn.chapterone.entities.Lectura;
 import com.utn.chapterone.entities.Libro;
 import com.utn.chapterone.entities.Usuario;
+import com.utn.chapterone.exceptions.ResourceNotFoundException;
 import com.utn.chapterone.repositories.AutorRepository;
 import com.utn.chapterone.repositories.GeneroRepository;
 import com.utn.chapterone.repositories.LecturaRepository;
@@ -17,9 +20,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -33,6 +38,7 @@ class LibroServiceTest {
     @Mock private GeneroRepository generoRepository;
     @Mock private SagaRepository sagaRepository;
     @Mock private AuthorizationService authz;
+    @Mock private ImageStorageService imageStorageService;
 
     @InjectMocks
     private LibroService libroService;
@@ -117,6 +123,115 @@ class LibroServiceTest {
         List<LibroOutputDTO> res = libroService.obtenerRecomendadosParaUsuario(7, List.of(cand), 5);
 
         assertTrue(res.isEmpty());
+    }
+
+    @Test
+    void testBuscarSinFiltrosDelegaAFindAll() {
+        Libro l1 = crearLibro(1, "Dune", List.of(cienciaFiccion));
+        when(libroRepository.findAll()).thenReturn(List.of(l1));
+        when(lecturaRepository.obtenerValoracionPromedio(1)).thenReturn(4.5);
+
+        List<LibroOutputDTO> res = libroService.buscar(null, "   ", "");
+
+        assertEquals(1, res.size());
+        assertEquals("Dune", res.get(0).getTitulo());
+        verify(libroRepository).findAll();
+        verify(libroRepository, never()).buscarConFiltros(any(), any(), any());
+    }
+
+    @Test
+    void testBuscarConGeneroIdYTextoNormalizaParametrosYDelegaAlRepositorio() {
+        Libro l1 = crearLibro(2, "El Nombre del Viento", List.of(fantasia));
+        when(libroRepository.buscarConFiltros(1, null, "Rothfuss")).thenReturn(List.of(l1));
+        when(lecturaRepository.obtenerValoracionPromedio(2)).thenReturn(4.9);
+
+        List<LibroOutputDTO> res = libroService.buscar(1, "  ", "  Rothfuss  ");
+
+        assertEquals(1, res.size());
+        assertEquals("El Nombre del Viento", res.get(0).getTitulo());
+        verify(libroRepository).buscarConFiltros(1, null, "Rothfuss");
+        verify(libroRepository, never()).findAll();
+    }
+
+    @Test
+    void testBuscarPorNombreDeGeneroNormalizaYDelega() {
+        Libro l1 = crearLibro(3, "Fundación", List.of(cienciaFiccion));
+        when(libroRepository.buscarConFiltros(null, "Ciencia Ficción", null)).thenReturn(List.of(l1));
+        when(lecturaRepository.obtenerValoracionPromedio(3)).thenReturn(4.7);
+
+        List<LibroOutputDTO> res = libroService.buscar(null, " Ciencia Ficción ", null);
+
+        assertEquals(1, res.size());
+        assertEquals(3, res.get(0).getIdLibro());
+        verify(libroRepository).buscarConFiltros(null, "Ciencia Ficción", null);
+    }
+
+    @Test
+    void testActualizarPortadaReemplazaUrlYEliminaAnteriorExterna() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        libro.setUrlPortada("/uploads/libros/libro-4-old.jpg");
+        MockMultipartFile file = new MockMultipartFile("file", "dune.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+        when(imageStorageService.saveImage(ImageStorageService.ENTITY_LIBROS, 4, file))
+                .thenReturn("/uploads/libros/libro-4-new.jpg");
+        when(libroRepository.save(libro)).thenReturn(libro);
+        when(lecturaRepository.obtenerValoracionPromedio(4)).thenReturn(4.8);
+
+        LibroOutputDTO dto = libroService.actualizarPortada(4, file);
+
+        assertEquals("/uploads/libros/libro-4-new.jpg", dto.getUrlPortada());
+        verify(imageStorageService).scheduleCleanupAfterReplace("/uploads/libros/libro-4-old.jpg", "/uploads/libros/libro-4-new.jpg");
+    }
+
+    @Test
+    void testActualizarPortadaLibroInexistenteLanzaNotFoundSinGuardarArchivo() {
+        MockMultipartFile file = new MockMultipartFile("file", "dune.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        when(libroRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> libroService.actualizarPortada(99, file));
+        verify(imageStorageService, never()).saveImage(any(), any(), any());
+    }
+
+    @Test
+    void testUpdatePreservaUrlPortadaSiLlegaNullOVacia() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        libro.setUrlPortada("/uploads/libros/libro-4-existing.jpg");
+
+        Autor autor = new Autor();
+        autor.setIdAutor(1);
+        autor.setNombre("Frank");
+        autor.setApellido("Herbert");
+
+        LibroInputDTO dto = new LibroInputDTO();
+        dto.setTitulo("Dune (Edición revisada)");
+        dto.setSinopsis("Clásico de ciencia ficción");
+        dto.setUrlPortada("   ");
+        dto.setAutoresIds(List.of(1));
+        dto.setGenerosIds(List.of(2));
+
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+        when(autorRepository.findById(1)).thenReturn(Optional.of(autor));
+        when(generoRepository.findById(2)).thenReturn(Optional.of(cienciaFiccion));
+        when(libroRepository.save(libro)).thenReturn(libro);
+        when(lecturaRepository.obtenerValoracionPromedio(4)).thenReturn(4.8);
+
+        LibroOutputDTO updated = libroService.update(4, dto);
+
+        assertEquals("Dune (Edición revisada)", updated.getTitulo());
+        assertEquals("/uploads/libros/libro-4-existing.jpg", updated.getUrlPortada());
+    }
+
+    @Test
+    void testDeleteEliminaImagenExternaAsociada() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        libro.setUrlPortada("/uploads/libros/libro-4-uploaded.jpg");
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+
+        libroService.delete(4);
+
+        verify(libroRepository).deleteById(4);
+        verify(imageStorageService).scheduleDeleteAfterCommit("/uploads/libros/libro-4-uploaded.jpg");
     }
 
     private Genero crearGenero(int id, String nombre) {

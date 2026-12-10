@@ -4,8 +4,10 @@ import com.utn.chapterone.dto.Libro.LibroInputDTO;
 import com.utn.chapterone.dto.Libro.LibroOutputDTO;
 import com.utn.chapterone.services.LibroService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -20,8 +22,12 @@ public class LibroController {
     }
 
     @GetMapping("")
-    public ResponseEntity<List<LibroOutputDTO>> getAll() {
-        return ResponseEntity.ok(libroService.getAll());
+    public ResponseEntity<List<LibroOutputDTO>> getAll(
+            @RequestParam(required = false) Integer generoId,
+            @RequestParam(required = false) String genero,
+            @RequestParam(required = false) String q
+    ) {
+        return ResponseEntity.ok(libroService.buscar(generoId, genero, q));
     }
 
     @GetMapping("/recomendados")
@@ -44,6 +50,14 @@ public class LibroController {
     @PutMapping("/{id}")
     public ResponseEntity<LibroOutputDTO> update(@PathVariable Integer id, @RequestBody LibroInputDTO libroInputDTO) {
         return ResponseEntity.ok(libroService.update(id, libroInputDTO));
+    }
+
+    @PostMapping(value = "/{id}/portada", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<LibroOutputDTO> subirPortada(
+            @PathVariable Integer id,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(libroService.actualizarPortada(id, file));
     }
 
     @DeleteMapping("/{id}")

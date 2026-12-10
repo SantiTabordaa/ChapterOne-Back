@@ -1,8 +1,11 @@
 package com.utn.chapterone.dto.usuario;
 
+import jakarta.validation.constraints.Email;
+
 public class UsuarioUpdateDTO {
     private String nombre;
     private String apellido;
+    @Email(message = "El correo electrónico no tiene un formato válido.")
     private String email;
     private String username;
     private String urlFotoPerfil;
