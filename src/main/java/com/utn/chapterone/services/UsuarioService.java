@@ -215,6 +215,7 @@ public class UsuarioService {
 
         usuarioRepository.deletePosteosByUsuarioId(id);
         usuarioRepository.deleteSolicitudesByUsuarioId(id);
+        usuarioRepository.deletePasswordResetTokensByUsuarioId(id);
 
         String previousUrl = usuario.getUrlFotoPerfil();
         usuarioRepository.deleteById(id);

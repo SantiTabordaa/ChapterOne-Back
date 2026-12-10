@@ -37,6 +37,7 @@ class PosteoClubServiceTest {
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private ClubRepository clubRepository;
     @Mock private AuthorizationService authz;
+    @Mock private ClubNotificationService clubNotificationService;
 
     @InjectMocks
     private PosteoClubService posteoClubService;
@@ -86,6 +87,7 @@ class PosteoClubServiceTest {
         assertFalse(json.contains("\"email\""));
         assertFalse(json.contains("\"password\""));
         assertFalse(json.contains("\"rol\""));
+        verify(clubNotificationService).notificarNuevoPosteo(eq(club), eq(miembro), any(PosteoClub.class));
     }
 
     @Test
@@ -101,6 +103,7 @@ class PosteoClubServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
         verify(posteoClubRepository, never()).save(any());
         verify(authz, never()).isAdmin();
+        verifyNoInteractions(clubNotificationService);
     }
 
     @Test

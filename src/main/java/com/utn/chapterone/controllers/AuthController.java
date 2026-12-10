@@ -23,12 +23,15 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.utn.chapterone.dto.auth.AuthResponse;
+import com.utn.chapterone.dto.auth.ForgotPasswordRequest;
 import com.utn.chapterone.dto.auth.LoginRequest;
 import com.utn.chapterone.dto.auth.RegisterRequest;
+import com.utn.chapterone.dto.auth.ResetPasswordRequest;
 import com.utn.chapterone.entities.Usuario;
 import com.utn.chapterone.exceptions.BadRequestException;
 import com.utn.chapterone.exceptions.UnauthorizedException;
 import com.utn.chapterone.security.JwtService;
+import com.utn.chapterone.services.PasswordResetService;
 import com.utn.chapterone.services.UsuarioService;
 import jakarta.validation.Valid;
 
@@ -41,17 +44,20 @@ public class AuthController {
     private final UsuarioService usuarioService;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetService passwordResetService;
     private final String UPLOAD_DIR = Paths.get(System.getProperty("user.home"), "uploads", "profileImage").toString();
     private final String GET_AVATAR_URL = "http://localhost:8080/images/profile/";
 
     public AuthController(
             UsuarioService usuarioService,
             JwtService jwtService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            PasswordResetService passwordResetService
     ) {
         this.usuarioService = usuarioService;
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -127,5 +133,23 @@ public class AuthController {
 
         AuthResponse response = new AuthResponse(token, jwtService.getExpirationMs());
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestPasswordReset(request.getEmail());
+        return ResponseEntity.ok(Map.of(
+                "message",
+                "Si el correo electrónico está registrado, recibirás un enlace para restablecer tu contraseña."
+        ));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
+        return ResponseEntity.ok(Map.of(
+                "message",
+                "Tu contraseña ha sido restablecida correctamente."
+        ));
     }
 }
