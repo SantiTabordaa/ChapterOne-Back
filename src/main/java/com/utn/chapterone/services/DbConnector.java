@@ -10,7 +10,7 @@ public class DbConnector {
 	private String host="localhost";
 	private String port="3306";
 	private String user="jpa";
-	private String password="santiputo";
+	private String password="chapter1db";
 	private String db="chapter_one"; 
 	private int conectados=0; 
 	private Connection conn=null;
