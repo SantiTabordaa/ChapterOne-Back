@@ -10,6 +10,7 @@ public class ClubDetalleDTO {
     private Integer idClub;
     private String nombreClub;
     private String descripcion;
+    private Integer idGenero;
     private String genero;
     private Boolean esPrivado;
     private UsuarioResumenDTO admin;
@@ -30,6 +31,14 @@ public class ClubDetalleDTO {
 
     public Integer getIdClub() {
         return idClub;
+    }
+
+    public Integer getIdGenero() {
+        return idGenero;
+    }
+
+    public void setIdGenero(Integer idGenero) {
+        this.idGenero = idGenero;
     }
 
     public void setIdClub(Integer idClub) {

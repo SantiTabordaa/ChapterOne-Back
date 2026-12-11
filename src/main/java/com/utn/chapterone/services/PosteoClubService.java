@@ -157,18 +157,127 @@ public class PosteoClubService {
         return contenido;
     }
 
+    @Transactional(readOnly = true)
+    public List<PosteoClubDTO> obtenerDenunciados(Integer idClub) {
+        if (idClub != null) {
+            clubRepository.findById(idClub)
+                    .orElseThrow(() -> new ResourceNotFoundException("Club no encontrado"));
+            if (!authz.isClubAdmin(idClub)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tienes permisos para moderar los posteos de este club."
+                );
+            }
+            return posteoClubRepository
+                    .findByClubIdClubAndDenunciadoTrueOrderByFechaHoraCreacionDescIdPosteoDesc(idClub)
+                    .stream()
+                    .map(this::toDto)
+                    .collect(Collectors.toList());
+        }
+
+        if (!authz.isAdmin()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo un administrador puede listar todos los posteos denunciados."
+            );
+        }
+        return posteoClubRepository.findByDenunciadoTrueOrderByFechaHoraCreacionDescIdPosteoDesc().stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public PosteoClubDTO denunciar(Integer id, String motivo) {
+        Integer uid = authz.currentUserId();
+        if (uid == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Debes iniciar sesión para denunciar un posteo."
+            );
+        }
+
+        PosteoClub posteo = obtenerPorId(id);
+        Integer idClub = posteo.getClub() != null ? posteo.getClub().getIdClub() : null;
+        if (idClub != null && !authz.isAdmin() && !authz.isClubMember(idClub)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo los miembros del club pueden denunciar este posteo."
+            );
+        }
+
+        if (posteo.getUsuario() != null && uid.equals(posteo.getUsuario().getIdUsuario())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "No puedes denunciar tu propio posteo."
+            );
+        }
+
+        if (Boolean.TRUE.equals(posteo.getDenunciado())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este posteo ya fue denunciado y está pendiente de revisión."
+            );
+        }
+
+        String motivoNormalizado = motivo != null ? motivo.trim() : "";
+        if (motivoNormalizado.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El motivo de denuncia es obligatorio."
+            );
+        }
+        if (motivoNormalizado.length() > MAX_CONTENIDO_LENGTH) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El motivo de denuncia no puede superar los " + MAX_CONTENIDO_LENGTH + " caracteres."
+            );
+        }
+
+        posteo.setDenunciado(true);
+        posteo.setMotivoDenuncia(motivoNormalizado);
+
+        PosteoClub guardado = posteoClubRepository.save(posteo);
+        return toDto(guardado);
+    }
+
+    @Transactional
+    public PosteoClubDTO desestimarDenuncia(Integer id) {
+        PosteoClub posteo = obtenerPorId(id);
+        posteo.setDenunciado(false);
+        posteo.setMotivoDenuncia(null);
+
+        PosteoClub guardado = posteoClubRepository.save(posteo);
+        return toDto(guardado);
+    }
+
     public void eliminar(Integer id) {
         PosteoClub posteo = obtenerPorId(id);
         posteoClubRepository.delete(posteo);
     }
 
     public PosteoClubDTO toDto(PosteoClub posteo) {
-        return new PosteoClubDTO(
+        PosteoClubDTO dto = new PosteoClubDTO(
                 posteo.getIdPosteo(),
                 posteo.getContenido(),
                 posteo.getFechaHoraCreacion(),
                 posteo.getFechaModificado(),
                 posteo.getUsuario() != null ? new UsuarioResumenDTO(posteo.getUsuario()) : null
         );
+
+        Integer idClub = posteo.getClub() != null ? posteo.getClub().getIdClub() : null;
+        dto.setIdClub(idClub);
+        dto.setNombreClub(posteo.getClub() != null ? posteo.getClub().getNombreClub() : null);
+
+        boolean puedeVerModeracion = authz != null
+                && (authz.isAdmin() || (idClub != null && authz.isExactClubAdmin(idClub)));
+        if (puedeVerModeracion) {
+            dto.setDenunciado(Boolean.TRUE.equals(posteo.getDenunciado()));
+            dto.setMotivoDenuncia(posteo.getMotivoDenuncia());
+        } else {
+            dto.setDenunciado(null);
+            dto.setMotivoDenuncia(null);
+        }
+
+        return dto;
     }
 }

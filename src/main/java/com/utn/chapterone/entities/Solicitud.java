@@ -14,7 +14,7 @@ public class Solicitud {
 	private String estado; //Puede estar Pendiente-Aceptado-Rechazado 
 	private Date fechaSolicitud;
 	private Date fechaUnion;
-	private String rol; //opcional, se pone cuando es aceptado, ya que puede ser un miembro/moderador/administrador
+	private String rol; //opcional, se pone cuando es aceptado, ya que puede ser miembro/administrador
 	@ManyToOne
 	@JoinColumn(name = "usuario_solicitante", nullable = false)
 	private Usuario usuario;

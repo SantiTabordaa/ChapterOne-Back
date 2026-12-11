@@ -57,7 +57,6 @@ class JwtServiceTest {
         assertEquals(1, jwtService.extractUserId(token));
         assertEquals(Roles.ADMIN, jwtService.extractRol(token));
     }
-
     @Test
     void testLegacyRoleInTokenMapsToUserAuthority() {
         Usuario usuario = new Usuario();

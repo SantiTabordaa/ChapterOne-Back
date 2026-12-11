@@ -166,6 +166,13 @@ public class ResenaService {
         return toOutputDTO(guardada);
     }
 
+    @Transactional
+    public List<ResenaOutputDTO> obtenerDenunciadas() {
+        return resenaRepository.findByDenunciadaTrueOrderByFechaResenaDescIdResenaDesc().stream()
+                .map(this::toOutputDTO)
+                .toList();
+    }
+
     private void validarDatosResena(ResenaInputDTO dto) {
         if (dto == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los datos de la reseña son obligatorios");

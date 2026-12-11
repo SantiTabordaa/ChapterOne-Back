@@ -7,10 +7,14 @@ import java.time.LocalDateTime;
 public class PosteoClubDTO {
 
     private Integer idPosteo;
+    private Integer idClub;
+    private String nombreClub;
     private String contenido;
     private LocalDateTime fechaHoraCreacion;
     private LocalDateTime fechaModificado;
     private UsuarioResumenDTO usuario;
+    private Boolean denunciado;
+    private String motivoDenuncia;
 
     public PosteoClubDTO() {
     }
@@ -76,5 +80,37 @@ public class PosteoClubDTO {
 
     public void setUsuario(UsuarioResumenDTO usuario) {
         this.usuario = usuario;
+    }
+
+    public Integer getIdClub() {
+        return idClub;
+    }
+
+    public void setIdClub(Integer idClub) {
+        this.idClub = idClub;
+    }
+
+    public String getNombreClub() {
+        return nombreClub;
+    }
+
+    public void setNombreClub(String nombreClub) {
+        this.nombreClub = nombreClub;
+    }
+
+    public Boolean getDenunciado() {
+        return denunciado;
+    }
+
+    public void setDenunciado(Boolean denunciado) {
+        this.denunciado = denunciado;
+    }
+
+    public String getMotivoDenuncia() {
+        return motivoDenuncia;
+    }
+
+    public void setMotivoDenuncia(String motivoDenuncia) {
+        this.motivoDenuncia = motivoDenuncia;
     }
 }

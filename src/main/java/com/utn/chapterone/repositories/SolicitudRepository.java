@@ -1,9 +1,7 @@
 package com.utn.chapterone.repositories;
 
 import com.utn.chapterone.entities.Solicitud;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -61,8 +59,7 @@ public interface SolicitudRepository extends JpaRepository<Solicitud, Integer> {
 
     Optional<Solicitud> findTopByUsuario_IdUsuarioAndClub_IdClubOrderByIdSolicitudDesc(Integer idUsuario, Integer idClub);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT s FROM Solicitud s WHERE s.idSolicitud = :id")
+    @Query(value = "SELECT * FROM solicitudes WHERE id_solicitud = :id FOR UPDATE", nativeQuery = true)
     Optional<Solicitud> findByIdForUpdate(@Param("id") Integer id);
 
     @Query("SELECT s FROM Solicitud s WHERE s.club.idClub = :idClub AND LOWER(TRIM(s.estado)) = 'pendiente' ORDER BY s.fechaSolicitud ASC, s.idSolicitud ASC")

@@ -1,5 +1,6 @@
 package com.utn.chapterone.security;
 
+import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.entities.Usuario;
 import com.utn.chapterone.repositories.*;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -181,8 +182,25 @@ public class AuthorizationService {
 
         return posteoClubRepository.findById(posteoId)
                 .map(p -> (p.getUsuario() != null && Objects.equals(p.getUsuario().getIdUsuario(), uid))
-                        || (p.getClub() != null && p.getClub().getAdmin() != null && Objects.equals(p.getClub().getAdmin().getIdUsuario(), uid)))
+                        || esAdminDeClub(p.getClub(), uid))
                 .orElse(false);
+    }
+
+    public boolean canModeratePosteo(Integer posteoId) {
+        if (posteoId == null) return false;
+        if (isAdmin()) return true;
+        Integer uid = currentUserId();
+        if (uid == null) return false;
+
+        return posteoClubRepository.findById(posteoId)
+                .map(p -> esAdminDeClub(p.getClub(), uid))
+                .orElse(false);
+    }
+
+    private boolean esAdminDeClub(Club club, Integer uid) {
+        return club != null
+                && club.getAdmin() != null
+                && Objects.equals(club.getAdmin().getIdUsuario(), uid);
     }
 
     public boolean canViewSolicitud(Integer solicitudId) {
@@ -193,11 +211,9 @@ public class AuthorizationService {
 
         return solicitudRepository.findById(solicitudId)
                 .map(s -> (s.getUsuario() != null && Objects.equals(s.getUsuario().getIdUsuario(), uid))
-                        || (s.getClub() != null && s.getClub().getAdmin() != null
-                        && Objects.equals(s.getClub().getAdmin().getIdUsuario(), uid)))
+                        || esAdminDeClub(s.getClub(), uid))
                 .orElse(false);
     }
-
     public boolean canManageSolicitud(Integer solicitudId) {
         if (solicitudId == null) return false;
         Integer uid = currentUserId();

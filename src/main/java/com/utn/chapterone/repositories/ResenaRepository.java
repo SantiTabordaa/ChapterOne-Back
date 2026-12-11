@@ -14,6 +14,8 @@ public interface ResenaRepository extends JpaRepository<Resena, Integer> {
 
     List<Resena> findByLectura_Libro_IdLibroOrderByFechaResenaDescIdResenaDesc(Integer idLibro);
 
+    List<Resena> findByDenunciadaTrueOrderByFechaResenaDescIdResenaDesc();
+
     Optional<Resena> findByLectura_IdLectura(Integer idLectura);
 
     Optional<Resena> findByLectura_Usuario_IdUsuarioAndLectura_Libro_IdLibro(Integer idUsuario, Integer idLibro);

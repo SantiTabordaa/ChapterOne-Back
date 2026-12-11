@@ -8,4 +8,6 @@ import java.util.List;
 public interface PosteoClubRepository extends JpaRepository<PosteoClub, Integer> {
     List<PosteoClub> findByClubIdClub(Integer idClub);
     List<PosteoClub> findByClubIdClubOrderByFechaHoraCreacionDescIdPosteoDesc(Integer idClub);
+    List<PosteoClub> findByDenunciadoTrueOrderByFechaHoraCreacionDescIdPosteoDesc();
+    List<PosteoClub> findByClubIdClubAndDenunciadoTrueOrderByFechaHoraCreacionDescIdPosteoDesc(Integer idClub);
 }

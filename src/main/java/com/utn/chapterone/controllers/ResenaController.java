@@ -31,6 +31,12 @@ public class ResenaController {
         return ResponseEntity.ok(resenaService.obtenerPorLibro(idLibro));
     }
 
+    @GetMapping("/denunciadas")
+    @PreAuthorize("@authz.isAdmin()")
+    public ResponseEntity<List<ResenaOutputDTO>> obtenerDenunciadas() {
+        return ResponseEntity.ok(resenaService.obtenerDenunciadas());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ResenaOutputDTO> obtenerPorId(@PathVariable Integer id) {
         return ResponseEntity.ok(resenaService.obtenerPorId(id));

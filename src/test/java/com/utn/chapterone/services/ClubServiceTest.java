@@ -2,6 +2,8 @@ package com.utn.chapterone.services;
 
 import tools.jackson.databind.ObjectMapper;
 import com.utn.chapterone.dto.club.ClubDetalleDTO;
+import com.utn.chapterone.dto.club.ClubInputDTO;
+import com.utn.chapterone.dto.club.LibroMesInputDTO;
 import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 import com.utn.chapterone.entities.Autor;
 import com.utn.chapterone.entities.Club;
@@ -13,10 +15,14 @@ import com.utn.chapterone.entities.PosteoClub;
 import com.utn.chapterone.entities.Resena;
 import com.utn.chapterone.entities.Solicitud;
 import com.utn.chapterone.entities.Usuario;
+import com.utn.chapterone.exceptions.BadRequestException;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
 import com.utn.chapterone.repositories.ClubRepository;
+import com.utn.chapterone.repositories.GeneroRepository;
 import com.utn.chapterone.repositories.HistorialClubRepository;
 import com.utn.chapterone.repositories.LecturaRepository;
+import com.utn.chapterone.repositories.LibroRepository;
 import com.utn.chapterone.repositories.PosteoClubRepository;
 import com.utn.chapterone.repositories.ResenaRepository;
 import com.utn.chapterone.repositories.SolicitudRepository;
@@ -45,6 +51,8 @@ class ClubServiceTest {
     @Mock private ClubRepository clubRepository;
     @Mock private SolicitudRepository solicitudRepository;
     @Mock private UsuarioRepository usuarioRepository;
+    @Mock private GeneroRepository generoRepository;
+    @Mock private LibroRepository libroRepository;
     @Mock private HistorialClubRepository historialClubRepository;
     @Mock private PosteoClubRepository posteoClubRepository;
     @Mock private ResenaRepository resenaRepository;
@@ -356,5 +364,159 @@ class ClubServiceTest {
                 .thenReturn(List.of());
 
         assertThrows(ResourceNotFoundException.class, () -> clubService.eliminarMiembro(1, 99));
+    }
+
+    @Test
+    void crearClubConLibroMesInicialRetornaDetalleYGuardaHistorial() {
+        Genero genero = new Genero();
+        genero.setIdGenero(3);
+        genero.setNombreGen("Fantasía");
+
+        ClubInputDTO input = new ClubInputDTO();
+        input.setNombreClub("Club Nuevo");
+        input.setDescripcion("Lecturas mensuales");
+        input.setIdGenero(3);
+        input.setEsPrivado(true);
+        input.setIdLibroMes(55);
+
+        when(authz.currentUserId()).thenReturn(10);
+        when(usuarioRepository.findById(10)).thenReturn(Optional.of(adminClub));
+        when(clubRepository.existsByNombreClubIgnoreCase("Club Nuevo")).thenReturn(false);
+        when(generoRepository.findById(3)).thenReturn(Optional.of(genero));
+        when(libroRepository.findById(55)).thenReturn(Optional.of(libroMes));
+        when(clubRepository.save(any(Club.class))).thenAnswer(inv -> {
+            Club c = inv.getArgument(0);
+            c.setIdClub(7);
+            return c;
+        });
+        when(historialClubRepository.save(any(HistorialClub.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(authz.isClubMember(7)).thenReturn(true);
+        when(authz.isClubAdmin(7)).thenReturn(true);
+        when(authz.canViewClubContent(7)).thenReturn(true);
+
+        ClubDetalleDTO detalle = clubService.crear(input);
+
+        assertEquals(7, detalle.getIdClub());
+        assertEquals("Club Nuevo", detalle.getNombreClub());
+        assertEquals(3, detalle.getIdGenero());
+        assertEquals("Fantasía", detalle.getGenero());
+        assertTrue(detalle.getEsPrivado());
+        assertNotNull(detalle.getLibroMes());
+        assertEquals(55, detalle.getLibroMes().getIdLibro());
+        assertEquals(java.time.YearMonth.now().toString(), detalle.getMesAnio());
+        verify(historialClubRepository).save(any(HistorialClub.class));
+    }
+
+    @Test
+    void crearClubSinLibroMesInicialLanzaBadRequest() {
+        ClubInputDTO input = new ClubInputDTO();
+        input.setNombreClub("Club Sin Libro");
+        input.setIdGenero(3);
+
+        when(authz.currentUserId()).thenReturn(10);
+        when(usuarioRepository.findById(10)).thenReturn(Optional.of(adminClub));
+
+        assertThrows(BadRequestException.class, () -> clubService.crear(input));
+        verify(clubRepository, never()).save(any());
+    }
+
+    @Test
+    void crearClubNombreDuplicadoLanzaConflict() {
+        ClubInputDTO input = new ClubInputDTO();
+        input.setNombreClub("Club Lectura Pública");
+        input.setIdGenero(3);
+        input.setIdLibroMes(55);
+
+        when(authz.currentUserId()).thenReturn(10);
+        when(usuarioRepository.findById(10)).thenReturn(Optional.of(adminClub));
+        when(clubRepository.existsByNombreClubIgnoreCase("Club Lectura Pública")).thenReturn(true);
+
+        assertThrows(ConflictException.class, () -> clubService.crear(input));
+        verify(clubRepository, never()).save(any());
+    }
+
+    @Test
+    void actualizarClubActualizaCamposYRetornaDetalle() {
+        Genero genero = new Genero();
+        genero.setIdGenero(4);
+        genero.setNombreGen("Terror");
+
+        ClubInputDTO input = new ClubInputDTO();
+        input.setNombreClub("Club Editado");
+        input.setDescripcion("Nueva descripción");
+        input.setIdGenero(4);
+        input.setEsPrivado(true);
+
+        when(clubRepository.findById(1)).thenReturn(Optional.of(clubPublico));
+        when(clubRepository.existsByNombreClubIgnoreCaseAndIdClubNot("Club Editado", 1)).thenReturn(false);
+        when(generoRepository.findById(4)).thenReturn(Optional.of(genero));
+        when(clubRepository.save(any(Club.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(historialClubRepository.findFirstByClubIdClubOrderByIdHistorialDesc(1)).thenReturn(Optional.of(historial));
+
+        ClubDetalleDTO detalle = clubService.actualizar(1, input);
+
+        assertEquals("Club Editado", detalle.getNombreClub());
+        assertEquals("Nueva descripción", detalle.getDescripcion());
+        assertEquals(4, detalle.getIdGenero());
+        assertEquals("Terror", detalle.getGenero());
+        assertTrue(detalle.getEsPrivado());
+    }
+
+    @Test
+    void establecerLibroMesActualizaHistorialDelMesActual() {
+        Libro nuevoLibro = new Libro();
+        nuevoLibro.setIdLibro(88);
+        nuevoLibro.setTitulo("El Hobbit");
+        nuevoLibro.setGeneros(List.of(clubPublico.getGenero()));
+
+        LibroMesInputDTO input = new LibroMesInputDTO();
+        input.setIdLibro(88);
+
+        String mesActual = java.time.YearMonth.now().toString();
+
+        when(clubRepository.findById(1)).thenReturn(Optional.of(clubPublico));
+        when(libroRepository.findById(88)).thenReturn(Optional.of(nuevoLibro));
+        when(authz.canViewClubContent(1)).thenReturn(true);
+        when(historialClubRepository.findFirstByClubIdClubAndMesAnioOrderByIdHistorialDesc(1, mesActual))
+                .thenReturn(Optional.of(historial));
+        when(historialClubRepository.save(any(HistorialClub.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ClubDetalleDTO detalle = clubService.establecerLibroMes(1, input);
+
+        assertNotNull(detalle.getLibroMes());
+        assertEquals(88, detalle.getLibroMes().getIdLibro());
+        assertEquals("El Hobbit", detalle.getLibroMes().getTitulo());
+    }
+
+    @Test
+    void establecerLibroMesConGeneroDistintoLanzaBadRequest() {
+        Genero otroGenero = new Genero();
+        otroGenero.setIdGenero(9);
+        otroGenero.setNombreGen("Terror");
+
+        Libro libroOtroGenero = new Libro();
+        libroOtroGenero.setIdLibro(89);
+        libroOtroGenero.setTitulo("It");
+        libroOtroGenero.setGeneros(List.of(otroGenero));
+
+        LibroMesInputDTO input = new LibroMesInputDTO();
+        input.setIdLibro(89);
+
+        when(clubRepository.findById(1)).thenReturn(Optional.of(clubPublico));
+        when(libroRepository.findById(89)).thenReturn(Optional.of(libroOtroGenero));
+
+        assertThrows(BadRequestException.class, () -> clubService.establecerLibroMes(1, input));
+        verify(historialClubRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarClubEliminaHistorialesYClub() {
+        when(clubRepository.findById(1)).thenReturn(Optional.of(clubPublico));
+        when(historialClubRepository.findByClubIdClub(1)).thenReturn(List.of(historial));
+
+        clubService.eliminar(1);
+
+        verify(historialClubRepository).deleteAll(List.of(historial));
+        verify(clubRepository).delete(clubPublico);
     }
 }

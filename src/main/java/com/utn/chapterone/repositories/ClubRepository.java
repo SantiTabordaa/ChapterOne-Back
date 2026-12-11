@@ -9,6 +9,8 @@ import java.util.List;
 
 public interface ClubRepository extends JpaRepository<Club, Integer> {
     boolean existsByAdmin_IdUsuario(Integer idUsuario);
+    boolean existsByNombreClubIgnoreCase(String nombreClub);
+    boolean existsByNombreClubIgnoreCaseAndIdClubNot(String nombreClub, Integer idClub);
 
     @Query("""
             SELECT DISTINCT c
