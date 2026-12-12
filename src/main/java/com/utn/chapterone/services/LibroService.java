@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
 
 import java.util.ArrayList;
@@ -41,6 +42,9 @@ public class LibroService {
 
     @Autowired
     private SagaRepository sagaRepository;
+
+    @Autowired
+    private HistorialClubRepository historialClubRepository;
 
     @Autowired
     private AuthorizationService authz;
@@ -282,6 +286,12 @@ public class LibroService {
     public void delete(Integer id) {
         Libro libro = libroRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Libro no encontrado"));
+        if (lecturaRepository.existsByLibro_IdLibro(id)) {
+            throw new ConflictException("No se puede eliminar un libro que tiene lecturas o reseñas asociadas.");
+        }
+        if (historialClubRepository != null && historialClubRepository.existsByLibro_IdLibro(id)) {
+            throw new ConflictException("No se puede eliminar un libro que forma parte del historial de un club.");
+        }
         String previousUrl = libro.getUrlPortada();
         libroRepository.deleteById(id);
         if (imageStorageService != null) {

@@ -8,4 +8,5 @@ import java.util.Optional;
 
 public interface GeneroRepository extends JpaRepository<Genero, Integer> {
     Optional<Genero> findByNombreGen(String nombreGen);
+    Optional<Genero> findByNombreGenIgnoreCase(String nombreGen);
 }

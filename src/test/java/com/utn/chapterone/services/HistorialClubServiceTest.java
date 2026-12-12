@@ -1,8 +1,12 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.club.HistorialClubDTO;
+import com.utn.chapterone.dto.club.HistorialClubInputDTO;
 import com.utn.chapterone.entities.Club;
 import com.utn.chapterone.entities.HistorialClub;
 import com.utn.chapterone.entities.Libro;
+import com.utn.chapterone.exceptions.BadRequestException;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.repositories.ClubRepository;
 import com.utn.chapterone.repositories.HistorialClubRepository;
 import com.utn.chapterone.repositories.LibroRepository;
@@ -20,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,14 +46,17 @@ class HistorialClubServiceTest {
     void setUp() {
         clubPublico = new Club();
         clubPublico.setIdClub(1);
+        clubPublico.setNombreClub("Club Público");
         clubPublico.setPrivado(false);
 
         clubPrivado = new Club();
         clubPrivado.setIdClub(2);
+        clubPrivado.setNombreClub("Club Privado");
         clubPrivado.setPrivado(true);
 
         libro = new Libro();
         libro.setIdLibro(10);
+        libro.setTitulo("Dune");
     }
 
     @Test
@@ -58,8 +66,9 @@ class HistorialClubServiceTest {
         when(authz.canViewClubContent(1)).thenReturn(true);
         when(historialRepo.findByClubIdClub(1)).thenReturn(List.of(hPublico));
 
-        List<HistorialClub> resultado = service.obtenerPorClub(1);
+        List<HistorialClubDTO> resultado = service.obtenerPorClub(1);
         assertEquals(1, resultado.size());
+        assertEquals(1, resultado.get(0).getIdClub());
 
         when(clubRepo.findById(2)).thenReturn(Optional.of(clubPrivado));
         when(authz.canViewClubContent(2)).thenReturn(false);
@@ -93,9 +102,28 @@ class HistorialClubServiceTest {
         when(authz.canViewClubContent(1)).thenReturn(true);
         when(authz.canViewClubContent(2)).thenReturn(false);
 
-        List<HistorialClub> visibles = service.obtenerPorLibro(10);
+        List<HistorialClubDTO> visibles = service.obtenerPorLibro(10);
         assertEquals(1, visibles.size());
-        assertEquals(1, visibles.get(0).getClub().getIdClub());
+        assertEquals(1, visibles.get(0).getIdClub());
+    }
+
+    @Test
+    void crearConMesAnioInvalidoLanzaBadRequest() {
+        HistorialClubInputDTO dto = new HistorialClubInputDTO(1, 10, "2026-13");
+        assertThrows(BadRequestException.class, () -> service.crear(dto));
+        verify(historialRepo, never()).save(any());
+    }
+
+    @Test
+    void crearDuplicadoMismoClubYPeriodoLanzaConflict() {
+        HistorialClub existente = new HistorialClub(clubPublico, libro, "2026-12");
+        when(clubRepo.findById(1)).thenReturn(Optional.of(clubPublico));
+        when(libroRepo.findById(10)).thenReturn(Optional.of(libro));
+        when(historialRepo.findFirstByClubIdClubAndMesAnioOrderByIdHistorialDesc(1, "2026-12"))
+                .thenReturn(Optional.of(existente));
+
+        assertThrows(ConflictException.class, () -> service.crear(new HistorialClubInputDTO(1, 10, "2026-12")));
+        verify(historialRepo, never()).save(any());
     }
 
     @Test
@@ -104,7 +132,7 @@ class HistorialClubServiceTest {
         existente.setIdHistorial(5);
         when(historialRepo.findById(5)).thenReturn(Optional.of(existente));
 
-        HistorialClub cambioClub = new HistorialClub(clubPrivado, libro, "2026-12");
+        HistorialClubInputDTO cambioClub = new HistorialClubInputDTO(2, 10, "2026-12");
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,

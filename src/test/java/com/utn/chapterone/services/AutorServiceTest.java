@@ -1,6 +1,10 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.autor.AutorDetalleDto;
+import com.utn.chapterone.dto.autor.AutorInputDTO;
 import com.utn.chapterone.entities.Autor;
+import com.utn.chapterone.entities.Libro;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
 import com.utn.chapterone.repositories.AutorRepository;
 import org.junit.jupiter.api.Test;
@@ -44,7 +48,7 @@ class AutorServiceTest {
                 .thenReturn("/uploads/autores/autor-5-new.png");
         when(autorRepository.save(autor)).thenReturn(autor);
 
-        Autor result = autorService.actualizarFoto(5, file);
+        AutorDetalleDto result = autorService.actualizarFoto(5, file);
 
         assertEquals("/uploads/autores/autor-5-new.png", result.getUrlFoto());
         verify(imageStorageService).scheduleCleanupAfterReplace("/uploads/autores/autor-5-old.jpg", "/uploads/autores/autor-5-new.png");
@@ -67,7 +71,7 @@ class AutorServiceTest {
         existing.setApellido("Borges");
         existing.setUrlFoto("/uploads/autores/autor-5-existing.jpg");
 
-        Autor payload = new Autor();
+        AutorInputDTO payload = new AutorInputDTO();
         payload.setNombre("Jorge Luis");
         payload.setApellido("Borges");
         payload.setLugarNacimiento("Buenos Aires");
@@ -77,12 +81,26 @@ class AutorServiceTest {
         when(autorRepository.findById(5)).thenReturn(Optional.of(existing));
         when(autorRepository.save(existing)).thenReturn(existing);
 
-        Autor updated = autorService.actualizar(5, payload);
+        AutorDetalleDto updated = autorService.actualizar(5, payload);
 
         assertEquals("Jorge Luis", updated.getNombre());
         assertEquals("Buenos Aires", updated.getLugarNacimiento());
         assertEquals("Ginebra", updated.getLugarFallecimiento());
         assertEquals("/uploads/autores/autor-5-existing.jpg", updated.getUrlFoto());
+    }
+
+    @Test
+    void eliminar_autorConLibros_throwsConflict() {
+        Autor existing = new Autor();
+        existing.setIdAutor(5);
+        Libro libro = new Libro();
+        libro.setIdLibro(10);
+        existing.setLibros(java.util.List.of(libro));
+
+        when(autorRepository.findById(5)).thenReturn(Optional.of(existing));
+
+        assertThrows(ConflictException.class, () -> autorService.eliminar(5));
+        verify(autorRepository, never()).deleteById(any());
     }
 
     @Test

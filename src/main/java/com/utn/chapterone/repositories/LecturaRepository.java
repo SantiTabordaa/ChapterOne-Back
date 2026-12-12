@@ -17,4 +17,6 @@ public interface LecturaRepository extends JpaRepository<Lectura, Integer> {
   List<Lectura> findByUsuario_IdUsuarioOrderByIdLecturaDesc(Integer idUsuario);
 
   Optional<Lectura> findByUsuario_IdUsuarioAndLibro_IdLibro(Integer idUsuario, Integer idLibro);
+
+  boolean existsByLibro_IdLibro(Integer idLibro);
 }

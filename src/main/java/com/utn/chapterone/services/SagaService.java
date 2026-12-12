@@ -1,5 +1,7 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.saga.SagaDTO;
+import com.utn.chapterone.dto.saga.SagaInputDTO;
 import com.utn.chapterone.entities.Saga;
 import com.utn.chapterone.exceptions.BadRequestException;
 import com.utn.chapterone.exceptions.ConflictException;
@@ -22,29 +24,33 @@ public class SagaService {
         this.libroRepository = libroRepository;
     }
 
-    public List<Saga> obtenerTodos() {
-        return sagaRepository.findAll();
+    public List<SagaDTO> obtenerTodos() {
+        return sagaRepository.findAll().stream()
+                .map(this::toDto)
+                .toList();
     }
 
-    public Saga obtenerPorId(Integer id) {
-        return sagaRepository.findById(id)
+    public SagaDTO obtenerPorId(Integer id) {
+        Saga saga = sagaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
+        return toDto(saga);
     }
 
-    public Saga crear(Saga saga) {
-        String nombre = validarNombre(saga != null ? saga.getNombre() : null);
+    public SagaDTO crear(SagaInputDTO input) {
+        String nombre = validarNombre(input != null ? input.getNombre() : null);
         if (sagaRepository.findByNombreIgnoreCase(nombre).isPresent()) {
             throw new ConflictException("Ya existe una saga con el nombre \"" + nombre + "\".");
         }
+        Saga saga = new Saga();
         saga.setNombre(nombre);
-        return sagaRepository.save(saga);
+        return toDto(sagaRepository.save(saga));
     }
 
-    public Saga actualizar(Integer id, Saga sagaActualizada) {
+    public SagaDTO actualizar(Integer id, SagaInputDTO input) {
         Saga saga = sagaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
 
-        String nombre = validarNombre(sagaActualizada != null ? sagaActualizada.getNombre() : null);
+        String nombre = validarNombre(input != null ? input.getNombre() : null);
         sagaRepository.findByNombreIgnoreCase(nombre)
                 .filter(existente -> existente.getIdSaga() != saga.getIdSaga())
                 .ifPresent(existente -> {
@@ -52,7 +58,7 @@ public class SagaService {
                 });
 
         saga.setNombre(nombre);
-        return sagaRepository.save(saga);
+        return toDto(sagaRepository.save(saga));
     }
 
     @Transactional
@@ -72,5 +78,9 @@ public class SagaService {
             throw new BadRequestException("El nombre de la saga es obligatorio.");
         }
         return nombre.trim();
+    }
+
+    private SagaDTO toDto(Saga saga) {
+        return new SagaDTO(saga.getIdSaga(), saga.getNombre());
     }
 }

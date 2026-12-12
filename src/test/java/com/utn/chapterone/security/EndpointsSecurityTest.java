@@ -11,6 +11,9 @@ import com.utn.chapterone.controllers.SolicitudController;
 import com.utn.chapterone.dto.PosteoClubDTO.PosteoClubDTO;
 import com.utn.chapterone.dto.club.ClubDetalleDTO;
 import com.utn.chapterone.dto.club.ClubListadoDTO;
+import com.utn.chapterone.dto.club.HistorialClubDTO;
+import com.utn.chapterone.dto.genero.GeneroDTO;
+import com.utn.chapterone.dto.genero.GeneroInputDTO;
 import com.utn.chapterone.dto.resena.ResenaInputDTO;
 import com.utn.chapterone.dto.resena.ResenaOutputDTO;
 import com.utn.chapterone.dto.solicitud.SolicitudInputDTO;
@@ -257,7 +260,7 @@ class EndpointsSecurityTest {
 
     @Test
     void historialesEnforceVisibilityAndNullSafeSpel() throws Exception {
-        HistorialClub h = new HistorialClub();
+        HistorialClubDTO h = new HistorialClubDTO();
         h.setIdHistorial(5);
         h.setMesAnio("2026-12");
         when(historialClubService.obtenerTodos()).thenReturn(List.of(h));
@@ -281,11 +284,16 @@ class EndpointsSecurityTest {
         mockMvc.perform(get("/api/historiales/club/2"))
                 .andExpect(status().isForbidden());
 
-        // POST /api/historiales con club null -> 403 (nunca 500 por SpelEvaluationException)
+        // POST /api/historiales con club/libro faltantes -> 400; con club ajeno -> 403
         mockMvc.perform(post("/api/historiales")
                         .with(asUser(10, "lector", Roles.USER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mesAnio\":\"2026-12\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/historiales")
+                        .with(asUser(10, "lector", Roles.USER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idClub\":2,\"idLibro\":10,\"mesAnio\":\"2026-12\"}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -364,11 +372,9 @@ class EndpointsSecurityTest {
 
     @Test
     void catalogoFilterReturnsJson401And403AndRegisterDelegatesPhotoSafely() throws Exception {
-        Genero g = new Genero();
-        g.setIdGenero(1);
-        g.setNombreGen("Fantasía");
+        GeneroDTO g = new GeneroDTO(1, "Fantasía");
         when(generoService.obtenerTodosDTO()).thenReturn(List.of());
-        when(generoService.crear(any(Genero.class))).thenReturn(g);
+        when(generoService.crear(any(GeneroInputDTO.class))).thenReturn(g);
 
         mockMvc.perform(get("/api/generos"))
                 .andExpect(status().isOk());
@@ -391,7 +397,7 @@ class EndpointsSecurityTest {
                         .with(asUser(1, "admin", Roles.ADMIN))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombreGen\":\"Terror\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         // Register con imagen delega al servicio en vez de escribir archivos con username sin sanitizar
         Usuario nuevo = new Usuario();

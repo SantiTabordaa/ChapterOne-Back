@@ -1,5 +1,7 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.saga.SagaDTO;
+import com.utn.chapterone.dto.saga.SagaInputDTO;
 import com.utn.chapterone.entities.Saga;
 import com.utn.chapterone.exceptions.BadRequestException;
 import com.utn.chapterone.exceptions.ConflictException;
@@ -32,26 +34,30 @@ class SagaServiceTest {
 
     @Test
     void crear_validNombre_trimsAndSaves() {
-        Saga input = new Saga(0, "  Fundación  ");
         when(sagaRepository.findByNombreIgnoreCase("Fundación")).thenReturn(Optional.empty());
-        when(sagaRepository.save(input)).thenReturn(input);
+        when(sagaRepository.save(any(Saga.class))).thenAnswer(inv -> {
+            Saga s = inv.getArgument(0);
+            s.setIdSaga(10);
+            return s;
+        });
 
-        Saga created = sagaService.crear(input);
+        SagaDTO created = sagaService.crear(new SagaInputDTO("  Fundación  "));
 
+        assertEquals(10, created.getIdSaga());
         assertEquals("Fundación", created.getNombre());
-        verify(sagaRepository).save(input);
+        verify(sagaRepository).save(any(Saga.class));
     }
 
     @Test
     void crear_blankNombre_throwsBadRequest() {
-        assertThrows(BadRequestException.class, () -> sagaService.crear(new Saga(0, "   ")));
+        assertThrows(BadRequestException.class, () -> sagaService.crear(new SagaInputDTO("   ")));
         verify(sagaRepository, never()).save(any());
     }
 
     @Test
     void crear_duplicateNombre_throwsConflict() {
         when(sagaRepository.findByNombreIgnoreCase("Dune")).thenReturn(Optional.of(new Saga(1, "Dune")));
-        assertThrows(ConflictException.class, () -> sagaService.crear(new Saga(0, "Dune")));
+        assertThrows(ConflictException.class, () -> sagaService.crear(new SagaInputDTO("Dune")));
         verify(sagaRepository, never()).save(any());
     }
 
