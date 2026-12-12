@@ -67,7 +67,7 @@ public class SagaService {
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
 
         if (libroRepository.existsBySaga_IdSaga(id)) {
-            throw new BadRequestException("No se puede eliminar una saga que tiene libros asociados.");
+            throw new ConflictException("No se puede eliminar una saga que tiene libros asociados.");
         }
 
         sagaRepository.deleteById(id);

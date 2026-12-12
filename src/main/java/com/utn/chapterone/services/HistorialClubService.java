@@ -102,10 +102,7 @@ public class HistorialClubService {
         Libro libro = libroRepo.findById(dto.getIdLibro())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Libro no encontrado"));
 
-        historialRepo.findFirstByClubIdClubAndMesAnioOrderByIdHistorialDesc(club.getIdClub(), mesAnio)
-                .ifPresent(existente -> {
-                    throw new ConflictException("Ya existe un historial para este club en el período " + mesAnio + ".");
-                });
+        validarPeriodoDisponible(club.getIdClub(), mesAnio, null);
 
         HistorialClub historial = new HistorialClub(club, libro, mesAnio);
         return toDto(historialRepo.save(historial));
@@ -126,13 +123,7 @@ public class HistorialClubService {
         }
 
         String mesAnio = validarMesAnio(dto.getMesAnio());
-        if (clubActualId != null) {
-            historialRepo.findFirstByClubIdClubAndMesAnioOrderByIdHistorialDesc(clubActualId, mesAnio)
-                    .filter(existente -> !Objects.equals(existente.getIdHistorial(), h.getIdHistorial()))
-                    .ifPresent(existente -> {
-                        throw new ConflictException("Ya existe un historial para este club en el período " + mesAnio + ".");
-                    });
-        }
+        validarPeriodoDisponible(clubActualId, mesAnio, h.getIdHistorial());
 
         h.setMesAnio(mesAnio);
         if (dto.getIdLibro() != null) {
@@ -147,6 +138,18 @@ public class HistorialClubService {
     public void eliminar(Integer id) {
         HistorialClub h = obtenerEntidadPorId(id);
         historialRepo.delete(h);
+    }
+
+    private void validarPeriodoDisponible(Integer idClub, String mesAnio, Integer excludeHistorialId) {
+        if (idClub == null) {
+            return;
+        }
+        historialRepo.findFirstByClubIdClubAndMesAnioOrderByIdHistorialDesc(idClub, mesAnio)
+                .filter(existente -> excludeHistorialId == null
+                        || !Objects.equals(existente.getIdHistorial(), excludeHistorialId))
+                .ifPresent(existente -> {
+                    throw new ConflictException("Ya existe un historial para este club en el período " + mesAnio + ".");
+                });
     }
 
     private String validarMesAnio(String raw) {

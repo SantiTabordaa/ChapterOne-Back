@@ -43,24 +43,19 @@ public class AutorService {
         return toDetalleDto(autor);
     }
 
+    @Transactional
     public AutorDetalleDto crear(AutorInputDTO input) {
         Autor autor = new Autor();
         aplicarDatos(autor, input);
-        if (input.getUrlFoto() != null && !input.getUrlFoto().isBlank()) {
-            autor.setUrlFoto(input.getUrlFoto().trim());
-        }
         return toDetalleDto(autorRepository.save(autor));
     }
 
+    @Transactional
     public AutorDetalleDto actualizar(Integer id, AutorInputDTO input) {
         Autor autor = autorRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
 
         aplicarDatos(autor, input);
-        if (input.getUrlFoto() != null && !input.getUrlFoto().isBlank()) {
-            autor.setUrlFoto(input.getUrlFoto().trim());
-        }
-
         return toDetalleDto(autorRepository.save(autor));
     }
 
@@ -100,6 +95,9 @@ public class AutorService {
         autor.setLugarNacimiento(trimOrNull(input.getLugarNacimiento()));
         autor.setLugarFallecimiento(trimOrNull(input.getLugarFallecimiento()));
         autor.setResumen(trimOrNull(input.getResumen()));
+        if (input.getUrlFoto() != null && !input.getUrlFoto().isBlank()) {
+            autor.setUrlFoto(input.getUrlFoto().trim());
+        }
     }
 
     private String trimOrNull(String value) {

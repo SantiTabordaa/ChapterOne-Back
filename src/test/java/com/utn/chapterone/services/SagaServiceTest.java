@@ -62,11 +62,11 @@ class SagaServiceTest {
     }
 
     @Test
-    void eliminar_sagaWithAssociatedBooks_throwsBadRequest() {
+    void eliminar_sagaWithAssociatedBooks_throwsConflict() {
         when(sagaRepository.findById(2)).thenReturn(Optional.of(new Saga(2, "Harry Potter")));
         when(libroRepository.existsBySaga_IdSaga(2)).thenReturn(true);
 
-        assertThrows(BadRequestException.class, () -> sagaService.eliminar(2));
+        assertThrows(ConflictException.class, () -> sagaService.eliminar(2));
         verify(sagaRepository, never()).deleteById(any());
     }
 
