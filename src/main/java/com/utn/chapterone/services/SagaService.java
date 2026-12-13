@@ -1,5 +1,7 @@
 package com.utn.chapterone.services;
 
+import com.utn.chapterone.dto.saga.SagaDTO;
+import com.utn.chapterone.dto.saga.SagaInputDTO;
 import com.utn.chapterone.entities.Saga;
 import com.utn.chapterone.exceptions.BadRequestException;
 import com.utn.chapterone.exceptions.ConflictException;
@@ -22,37 +24,51 @@ public class SagaService {
         this.libroRepository = libroRepository;
     }
 
-    public List<Saga> obtenerTodos() {
-        return sagaRepository.findAll();
+    public List<SagaDTO> obtenerTodos() {
+        return sagaRepository.findAll().stream()
+                .map(this::toDto)
+                .toList();
     }
 
-    public Saga obtenerPorId(Integer id) {
-        return sagaRepository.findById(id)
+    public SagaDTO obtenerPorId(Integer id) {
+        Saga saga = sagaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
+        return toDto(saga);
     }
 
-    public Saga crear(Saga saga) {
-        String nombre = validarNombre(saga != null ? saga.getNombre() : null);
-        if (sagaRepository.findByNombreIgnoreCase(nombre).isPresent()) {
-            throw new ConflictException("Ya existe una saga con el nombre \"" + nombre + "\".");
-        }
+    public SagaDTO crear(SagaInputDTO input) {
+        String nombre = ServiceValidationHelper.requireNonBlank(
+                input != null ? input.getNombre() : null,
+                "El nombre de la saga es obligatorio."
+        );
+        ServiceValidationHelper.ensureUniqueName(
+                sagaRepository.findByNombreIgnoreCase(nombre),
+                Saga::getIdSaga,
+                null,
+                "Ya existe una saga con el nombre \"" + nombre + "\"."
+        );
+        Saga saga = new Saga();
         saga.setNombre(nombre);
-        return sagaRepository.save(saga);
+        return toDto(sagaRepository.save(saga));
     }
 
-    public Saga actualizar(Integer id, Saga sagaActualizada) {
+    public SagaDTO actualizar(Integer id, SagaInputDTO input) {
         Saga saga = sagaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
 
-        String nombre = validarNombre(sagaActualizada != null ? sagaActualizada.getNombre() : null);
-        sagaRepository.findByNombreIgnoreCase(nombre)
-                .filter(existente -> existente.getIdSaga() != saga.getIdSaga())
-                .ifPresent(existente -> {
-                    throw new ConflictException("Ya existe una saga con el nombre \"" + nombre + "\".");
-                });
+        String nombre = ServiceValidationHelper.requireNonBlank(
+                input != null ? input.getNombre() : null,
+                "El nombre de la saga es obligatorio."
+        );
+        ServiceValidationHelper.ensureUniqueName(
+                sagaRepository.findByNombreIgnoreCase(nombre),
+                Saga::getIdSaga,
+                saga.getIdSaga(),
+                "Ya existe una saga con el nombre \"" + nombre + "\"."
+        );
 
         saga.setNombre(nombre);
-        return sagaRepository.save(saga);
+        return toDto(sagaRepository.save(saga));
     }
 
     @Transactional
@@ -61,16 +77,13 @@ public class SagaService {
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
 
         if (libroRepository.existsBySaga_IdSaga(id)) {
-            throw new BadRequestException("No se puede eliminar una saga que tiene libros asociados.");
+            throw new ConflictException("No se puede eliminar una saga que tiene libros asociados.");
         }
 
         sagaRepository.deleteById(id);
     }
 
-    private String validarNombre(String nombre) {
-        if (nombre == null || nombre.isBlank()) {
-            throw new BadRequestException("El nombre de la saga es obligatorio.");
-        }
-        return nombre.trim();
+    private SagaDTO toDto(Saga saga) {
+        return new SagaDTO(saga.getIdSaga(), saga.getNombre());
     }
 }

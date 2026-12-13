@@ -7,9 +7,11 @@ import com.utn.chapterone.entities.Genero;
 import com.utn.chapterone.entities.Lectura;
 import com.utn.chapterone.entities.Libro;
 import com.utn.chapterone.entities.Usuario;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
 import com.utn.chapterone.repositories.AutorRepository;
 import com.utn.chapterone.repositories.GeneroRepository;
+import com.utn.chapterone.repositories.HistorialClubRepository;
 import com.utn.chapterone.repositories.LecturaRepository;
 import com.utn.chapterone.repositories.LibroRepository;
 import com.utn.chapterone.repositories.SagaRepository;
@@ -37,6 +39,7 @@ class LibroServiceTest {
     @Mock private AutorRepository autorRepository;
     @Mock private GeneroRepository generoRepository;
     @Mock private SagaRepository sagaRepository;
+    @Mock private HistorialClubRepository historialClubRepository;
     @Mock private AuthorizationService authz;
     @Mock private ImageStorageService imageStorageService;
 
@@ -232,6 +235,22 @@ class LibroServiceTest {
 
         verify(libroRepository).deleteById(4);
         verify(imageStorageService).scheduleDeleteAfterCommit("/uploads/libros/libro-4-uploaded.jpg");
+    }
+
+    @Test
+    void testDeleteLibroConLecturasOHistorialLanzaConflict() {
+        Libro libro = crearLibro(4, "Dune", List.of(cienciaFiccion));
+        when(libroRepository.findById(4)).thenReturn(Optional.of(libro));
+        when(lecturaRepository.existsByLibro_IdLibro(4)).thenReturn(true);
+
+        assertThrows(ConflictException.class, () -> libroService.delete(4));
+        verify(libroRepository, never()).deleteById(any());
+
+        when(lecturaRepository.existsByLibro_IdLibro(4)).thenReturn(false);
+        when(historialClubRepository.existsByLibro_IdLibro(4)).thenReturn(true);
+
+        assertThrows(ConflictException.class, () -> libroService.delete(4));
+        verify(libroRepository, never()).deleteById(any());
     }
 
     private Genero crearGenero(int id, String nombre) {

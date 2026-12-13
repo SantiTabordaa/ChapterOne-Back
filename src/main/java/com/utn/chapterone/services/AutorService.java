@@ -3,10 +3,12 @@ package com.utn.chapterone.services;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.utn.chapterone.dto.autor.AutorInputDTO;
 import com.utn.chapterone.dto.autor.AutorListadoDto;
 import com.utn.chapterone.dto.autor.AutorDetalleDto;
 import com.utn.chapterone.dto.autor.LibroAutorDto;
 import com.utn.chapterone.entities.Autor;
+import com.utn.chapterone.exceptions.ConflictException;
 import com.utn.chapterone.exceptions.ResourceNotFoundException;
 import com.utn.chapterone.repositories.AutorRepository;
 
@@ -24,10 +26,6 @@ public class AutorService {
         this.imageStorageService = imageStorageService;
     }
 
-    public List<Autor> obtenerTodos() {
-        return autorRepository.findAll();
-    }
-
     public List<AutorListadoDto> obtenerListado() {
         return autorRepository.findAll().stream()
             .map(this::mapearAutorListado)
@@ -38,7 +36,73 @@ public class AutorService {
     public AutorDetalleDto obtenerPorId(Integer id) {
         Autor autor = autorRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
+        return toDetalleDto(autor);
+    }
 
+    @Transactional
+    public AutorDetalleDto crear(AutorInputDTO input) {
+        Autor autor = new Autor();
+        aplicarDatos(autor, input);
+        return toDetalleDto(autorRepository.save(autor));
+    }
+
+    @Transactional
+    public AutorDetalleDto actualizar(Integer id, AutorInputDTO input) {
+        Autor autor = autorRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
+
+        aplicarDatos(autor, input);
+        return toDetalleDto(autorRepository.save(autor));
+    }
+
+    @Transactional
+    public AutorDetalleDto actualizarFoto(Integer id, MultipartFile file) {
+        Autor autor = autorRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
+
+        String previousUrl = autor.getUrlFoto();
+        String newUrl = imageStorageService.saveImage(ImageStorageService.ENTITY_AUTORES, id, file);
+        autor.setUrlFoto(newUrl);
+        Autor actualizado = autorRepository.save(autor);
+
+        imageStorageService.scheduleCleanupAfterReplace(previousUrl, newUrl);
+        return toDetalleDto(actualizado);
+    }
+
+    @Transactional
+    public void eliminar(Integer id) {
+        Autor autor = autorRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
+        if (autor.getLibros() != null && !autor.getLibros().isEmpty()) {
+            throw new ConflictException("No se puede eliminar un autor que tiene libros asociados.");
+        }
+        String previousUrl = autor.getUrlFoto();
+        autorRepository.deleteById(id);
+        imageStorageService.scheduleDeleteAfterCommit(previousUrl);
+    }
+
+    private void aplicarDatos(Autor autor, AutorInputDTO input) {
+        autor.setNombre(input.getNombre().trim());
+        autor.setApellido(input.getApellido().trim());
+        autor.setPseudonimo(trimOrNull(input.getPseudonimo()));
+        autor.setNacionalidad(trimOrNull(input.getNacionalidad()));
+        autor.setFechaNacimiento(input.getFechaNacimiento());
+        autor.setFechaFallecimiento(input.getFechaFallecimiento());
+        autor.setLugarNacimiento(trimOrNull(input.getLugarNacimiento()));
+        autor.setLugarFallecimiento(trimOrNull(input.getLugarFallecimiento()));
+        autor.setResumen(trimOrNull(input.getResumen()));
+        if (input.getUrlFoto() != null && !input.getUrlFoto().isBlank()) {
+            autor.setUrlFoto(input.getUrlFoto().trim());
+        }
+    }
+
+    private String trimOrNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private AutorDetalleDto toDetalleDto(Autor autor) {
         AutorDetalleDto dto = new AutorDetalleDto();
         dto.setIdAutor(autor.getIdAutor());
         dto.setNombre(autor.getNombre());
@@ -51,64 +115,17 @@ public class AutorService {
         dto.setLugarNacimiento(autor.getLugarNacimiento());
         dto.setLugarFallecimiento(autor.getLugarFallecimiento());
         dto.setUrlFoto(autor.getUrlFoto());
-        dto.setLibros(
-            autor.getLibros().stream()
-                .map(libro -> new LibroAutorDto(
-                    libro.getIdLibro(),
-                    libro.getTitulo(),
-                    libro.getNroTomo()
-                ))
-                .toList()
-        );
-
+        List<LibroAutorDto> libros = autor.getLibros() == null
+                ? List.of()
+                : autor.getLibros().stream()
+                        .map(libro -> new LibroAutorDto(
+                            libro.getIdLibro(),
+                            libro.getTitulo(),
+                            libro.getNroTomo()
+                        ))
+                        .toList();
+        dto.setLibros(libros);
         return dto;
-    }
-
-    public Autor crear(Autor autor) {
-        return autorRepository.save(autor);
-    }
-
-    public Autor actualizar(Integer id, Autor autorActualizado) {
-        Autor autor = autorRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
-
-        autor.setNombre(autorActualizado.getNombre());
-        autor.setApellido(autorActualizado.getApellido());
-        autor.setPseudonimo(autorActualizado.getPseudonimo());
-        autor.setNacionalidad(autorActualizado.getNacionalidad());
-        autor.setFechaNacimiento(autorActualizado.getFechaNacimiento());
-        autor.setFechaFallecimiento(autorActualizado.getFechaFallecimiento());
-        autor.setLugarNacimiento(autorActualizado.getLugarNacimiento());
-        autor.setLugarFallecimiento(autorActualizado.getLugarFallecimiento());
-        autor.setResumen(autorActualizado.getResumen());
-        if (autorActualizado.getUrlFoto() != null && !autorActualizado.getUrlFoto().isBlank()) {
-            autor.setUrlFoto(autorActualizado.getUrlFoto());
-        }
-
-        return autorRepository.save(autor);
-    }
-
-    @Transactional
-    public Autor actualizarFoto(Integer id, MultipartFile file) {
-        Autor autor = autorRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
-
-        String previousUrl = autor.getUrlFoto();
-        String newUrl = imageStorageService.saveImage(ImageStorageService.ENTITY_AUTORES, id, file);
-        autor.setUrlFoto(newUrl);
-        Autor actualizado = autorRepository.save(autor);
-
-        imageStorageService.scheduleCleanupAfterReplace(previousUrl, newUrl);
-        return actualizado;
-    }
-
-    @Transactional
-    public void eliminar(Integer id) {
-        Autor autor = autorRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Autor no encontrado"));
-        String previousUrl = autor.getUrlFoto();
-        autorRepository.deleteById(id);
-        imageStorageService.scheduleDeleteAfterCommit(previousUrl);
     }
 
     private AutorListadoDto mapearAutorListado(Autor autor) {

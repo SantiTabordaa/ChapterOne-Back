@@ -1,7 +1,11 @@
 package com.utn.chapterone.controllers;
 
-import com.utn.chapterone.entities.HistorialClub;
+import com.utn.chapterone.dto.club.HistorialClubDTO;
+import com.utn.chapterone.dto.club.HistorialClubInputDTO;
 import com.utn.chapterone.services.HistorialClubService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,35 +23,38 @@ public class HistorialClubController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<HistorialClub> all() {
+    public List<HistorialClubDTO> all() {
         return service.obtenerTodos();
     }
 
     @GetMapping("/{id}")
-    public HistorialClub get(@PathVariable Integer id) {
+    public HistorialClubDTO get(@PathVariable Integer id) {
         return service.obtenerPorId(id);
     }
 
     @GetMapping("/club/{clubId}")
-    public List<HistorialClub> byClub(@PathVariable Integer clubId) {
+    public List<HistorialClubDTO> byClub(@PathVariable Integer clubId) {
         return service.obtenerPorClub(clubId);
     }
 
     @GetMapping("/libro/{libroId}")
-    public List<HistorialClub> byLibro(@PathVariable Integer libroId) {
+    public List<HistorialClubDTO> byLibro(@PathVariable Integer libroId) {
         return service.obtenerPorLibro(libroId);
     }
 
     @PostMapping
-    @PreAuthorize("@authz.isClubAdmin(#h?.club?.idClub)")
-    public HistorialClub crear(@RequestBody HistorialClub h) {
-        return service.crear(h);
+    @PreAuthorize("@authz.isClubAdmin(#dto.idClub)")
+    public ResponseEntity<HistorialClubDTO> crear(@Valid @RequestBody HistorialClubInputDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(dto));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@authz.canManageHistorial(#id)")
-    public HistorialClub actualizar(@PathVariable Integer id, @RequestBody HistorialClub h) {
-        return service.actualizar(id, h);
+    public HistorialClubDTO actualizar(
+            @PathVariable Integer id,
+            @Valid @RequestBody HistorialClubInputDTO dto
+    ) {
+        return service.actualizar(id, dto);
     }
 
     @DeleteMapping("/{id}")

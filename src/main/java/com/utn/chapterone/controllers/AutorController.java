@@ -1,9 +1,11 @@
 package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.autor.AutorDetalleDto;
+import com.utn.chapterone.dto.autor.AutorInputDTO;
 import com.utn.chapterone.dto.autor.AutorListadoDto;
-import com.utn.chapterone.entities.Autor;
 import com.utn.chapterone.services.AutorService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,8 +24,8 @@ public class AutorController {
     }
 
     @GetMapping
-    public List<Autor> obtenerTodos() {
-        return autorService.obtenerTodos();
+    public List<AutorListadoDto> obtenerTodos() {
+        return autorService.obtenerListado();
     }
 
     @GetMapping("/listado")
@@ -37,17 +39,17 @@ public class AutorController {
     }
 
     @PostMapping
-    public Autor crear(@RequestBody Autor autor) {
-        return autorService.crear(autor);
+    public ResponseEntity<AutorDetalleDto> crear(@Valid @RequestBody AutorInputDTO autor) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(autorService.crear(autor));
     }
 
     @PutMapping("/{id}")
-    public Autor actualizar(@PathVariable Integer id, @RequestBody Autor autor) {
+    public AutorDetalleDto actualizar(@PathVariable Integer id, @Valid @RequestBody AutorInputDTO autor) {
         return autorService.actualizar(id, autor);
     }
 
     @PostMapping(value = "/{id}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<Autor> subirFoto(
+    public ResponseEntity<AutorDetalleDto> subirFoto(
             @PathVariable Integer id,
             @RequestParam("file") MultipartFile file
     ) {

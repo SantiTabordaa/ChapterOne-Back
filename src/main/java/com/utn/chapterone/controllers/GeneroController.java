@@ -1,8 +1,11 @@
 package com.utn.chapterone.controllers;
 
 import com.utn.chapterone.dto.genero.GeneroDTO;
-import com.utn.chapterone.entities.Genero;
+import com.utn.chapterone.dto.genero.GeneroInputDTO;
 import com.utn.chapterone.services.GeneroService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,17 +26,17 @@ public class GeneroController {
     }
 
     @GetMapping("/{id}")
-    public Genero obtenerPorId(@PathVariable Integer id) {
+    public GeneroDTO obtenerPorId(@PathVariable Integer id) {
         return generoService.obtenerPorId(id);
     }
 
     @PostMapping
-    public Genero crear(@RequestBody Genero genero) {
-        return generoService.crear(genero);
+    public ResponseEntity<GeneroDTO> crear(@Valid @RequestBody GeneroInputDTO genero) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(generoService.crear(genero));
     }
 
     @PutMapping("/{id}")
-    public Genero actualizar(@PathVariable Integer id, @RequestBody Genero genero) {
+    public GeneroDTO actualizar(@PathVariable Integer id, @Valid @RequestBody GeneroInputDTO genero) {
         return generoService.actualizar(id, genero);
     }
 
