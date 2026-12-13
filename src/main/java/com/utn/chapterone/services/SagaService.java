@@ -37,10 +37,16 @@ public class SagaService {
     }
 
     public SagaDTO crear(SagaInputDTO input) {
-        String nombre = validarNombre(input != null ? input.getNombre() : null);
-        if (sagaRepository.findByNombreIgnoreCase(nombre).isPresent()) {
-            throw new ConflictException("Ya existe una saga con el nombre \"" + nombre + "\".");
-        }
+        String nombre = ServiceValidationHelper.requireNonBlank(
+                input != null ? input.getNombre() : null,
+                "El nombre de la saga es obligatorio."
+        );
+        ServiceValidationHelper.ensureUniqueName(
+                sagaRepository.findByNombreIgnoreCase(nombre),
+                Saga::getIdSaga,
+                null,
+                "Ya existe una saga con el nombre \"" + nombre + "\"."
+        );
         Saga saga = new Saga();
         saga.setNombre(nombre);
         return toDto(sagaRepository.save(saga));
@@ -50,12 +56,16 @@ public class SagaService {
         Saga saga = sagaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Saga no encontrada"));
 
-        String nombre = validarNombre(input != null ? input.getNombre() : null);
-        sagaRepository.findByNombreIgnoreCase(nombre)
-                .filter(existente -> existente.getIdSaga() != saga.getIdSaga())
-                .ifPresent(existente -> {
-                    throw new ConflictException("Ya existe una saga con el nombre \"" + nombre + "\".");
-                });
+        String nombre = ServiceValidationHelper.requireNonBlank(
+                input != null ? input.getNombre() : null,
+                "El nombre de la saga es obligatorio."
+        );
+        ServiceValidationHelper.ensureUniqueName(
+                sagaRepository.findByNombreIgnoreCase(nombre),
+                Saga::getIdSaga,
+                saga.getIdSaga(),
+                "Ya existe una saga con el nombre \"" + nombre + "\"."
+        );
 
         saga.setNombre(nombre);
         return toDto(sagaRepository.save(saga));
@@ -71,13 +81,6 @@ public class SagaService {
         }
 
         sagaRepository.deleteById(id);
-    }
-
-    private String validarNombre(String nombre) {
-        if (nombre == null || nombre.isBlank()) {
-            throw new BadRequestException("El nombre de la saga es obligatorio.");
-        }
-        return nombre.trim();
     }
 
     private SagaDTO toDto(Saga saga) {

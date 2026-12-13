@@ -22,8 +22,6 @@ import java.util.Objects;
 @Service
 public class HistorialClubService {
 
-    private static final String MES_ANIO_REGEX = "\\d{4}-(0[1-9]|1[0-2])";
-
     private final HistorialClubRepository historialRepo;
     private final ClubRepository clubRepo;
     private final LibroRepository libroRepo;
@@ -51,8 +49,7 @@ public class HistorialClubService {
     @Transactional(readOnly = true)
     public HistorialClubDTO obtenerPorId(Integer id) {
         HistorialClub h = obtenerEntidadPorId(id);
-        Integer idClub = h.getClub() != null ? h.getClub().getIdClub() : null;
-        if (idClub == null ? !authz.isAdmin() : !authz.canViewClubContent(idClub)) {
+        if (!canViewContent(h)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Solo los miembros pueden ver el historial de un club privado."
@@ -79,10 +76,7 @@ public class HistorialClubService {
     @Transactional(readOnly = true)
     public List<HistorialClubDTO> obtenerPorLibro(Integer libroId) {
         return historialRepo.findByLibroIdLibro(libroId).stream()
-                .filter(h -> {
-                    Integer idClub = h.getClub() != null ? h.getClub().getIdClub() : null;
-                    return idClub == null ? authz.isAdmin() : authz.canViewClubContent(idClub);
-                })
+                .filter(this::canViewContent)
                 .map(this::toDto)
                 .toList();
     }
@@ -154,10 +148,15 @@ public class HistorialClubService {
 
     private String validarMesAnio(String raw) {
         String mesAnio = raw != null ? raw.trim() : "";
-        if (!mesAnio.matches(MES_ANIO_REGEX)) {
+        if (!mesAnio.matches(HistorialClubInputDTO.MES_ANIO_REGEX)) {
             throw new BadRequestException("El formato de mes y año debe ser YYYY-MM");
         }
         return mesAnio;
+    }
+
+    private boolean canViewContent(HistorialClub h) {
+        Integer idClub = h.getClub() != null ? h.getClub().getIdClub() : null;
+        return idClub == null ? authz.isAdmin() : authz.canViewClubContent(idClub);
     }
 
     private HistorialClub obtenerEntidadPorId(Integer id) {

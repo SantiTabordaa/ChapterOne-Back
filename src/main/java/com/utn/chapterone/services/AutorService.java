@@ -26,10 +26,6 @@ public class AutorService {
         this.imageStorageService = imageStorageService;
     }
 
-    public List<AutorListadoDto> obtenerTodos() {
-        return obtenerListado();
-    }
-
     public List<AutorListadoDto> obtenerListado() {
         return autorRepository.findAll().stream()
             .map(this::mapearAutorListado)

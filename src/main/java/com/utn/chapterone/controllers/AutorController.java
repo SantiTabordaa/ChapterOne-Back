@@ -25,7 +25,7 @@ public class AutorController {
 
     @GetMapping
     public List<AutorListadoDto> obtenerTodos() {
-        return autorService.obtenerTodos();
+        return autorService.obtenerListado();
     }
 
     @GetMapping("/listado")

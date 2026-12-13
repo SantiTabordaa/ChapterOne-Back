@@ -35,10 +35,16 @@ public class GeneroService {
     }
 
     public GeneroDTO crear(GeneroInputDTO input) {
-        String nombre = validarNombre(input != null ? input.getNombreGen() : null);
-        if (generoRepository.findByNombreGenIgnoreCase(nombre).isPresent()) {
-            throw new ConflictException("Ya existe un género con el nombre \"" + nombre + "\".");
-        }
+        String nombre = ServiceValidationHelper.requireNonBlank(
+                input != null ? input.getNombreGen() : null,
+                "El nombre del género es obligatorio."
+        );
+        ServiceValidationHelper.ensureUniqueName(
+                generoRepository.findByNombreGenIgnoreCase(nombre),
+                Genero::getIdGenero,
+                null,
+                "Ya existe un género con el nombre \"" + nombre + "\"."
+        );
         Genero genero = new Genero();
         genero.setNombreGen(nombre);
         return toDto(generoRepository.save(genero));
@@ -48,12 +54,16 @@ public class GeneroService {
         Genero genero = generoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Género no encontrado"));
 
-        String nombre = validarNombre(input != null ? input.getNombreGen() : null);
-        generoRepository.findByNombreGenIgnoreCase(nombre)
-                .filter(existente -> !Objects.equals(existente.getIdGenero(), genero.getIdGenero()))
-                .ifPresent(existente -> {
-                    throw new ConflictException("Ya existe un género con el nombre \"" + nombre + "\".");
-                });
+        String nombre = ServiceValidationHelper.requireNonBlank(
+                input != null ? input.getNombreGen() : null,
+                "El nombre del género es obligatorio."
+        );
+        ServiceValidationHelper.ensureUniqueName(
+                generoRepository.findByNombreGenIgnoreCase(nombre),
+                Genero::getIdGenero,
+                genero.getIdGenero(),
+                "Ya existe un género con el nombre \"" + nombre + "\"."
+        );
 
         genero.setNombreGen(nombre);
         return toDto(generoRepository.save(genero));
@@ -72,13 +82,6 @@ public class GeneroService {
         }
 
         generoRepository.deleteById(idGenero);
-    }
-
-    private String validarNombre(String nombre) {
-        if (nombre == null || nombre.isBlank()) {
-            throw new BadRequestException("El nombre del género es obligatorio.");
-        }
-        return nombre.trim();
     }
 
     private GeneroDTO toDto(Genero g) {

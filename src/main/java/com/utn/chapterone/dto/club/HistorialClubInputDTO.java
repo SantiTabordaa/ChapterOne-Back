@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Pattern;
 
 public class HistorialClubInputDTO {
 
+    public static final String MES_ANIO_REGEX = "\\d{4}-(0[1-9]|1[0-2])";
+
     @NotNull(message = "El club es obligatorio")
     private Integer idClub;
 
@@ -13,7 +15,7 @@ public class HistorialClubInputDTO {
     private Integer idLibro;
 
     @NotBlank(message = "El período (YYYY-MM) es obligatorio")
-    @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "El formato de mes y año debe ser YYYY-MM")
+    @Pattern(regexp = MES_ANIO_REGEX, message = "El formato de mes y año debe ser YYYY-MM")
     private String mesAnio;
 
     public HistorialClubInputDTO() {
